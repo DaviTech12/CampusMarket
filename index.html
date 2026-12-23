@@ -233,5 +233,49 @@
     $("sellerDashboard").innerHTML=`<button class="btn btn-outline btn-inline" onclick="renderSellerWorkspace()">← Retour</button><div class="stat-grid">${stats.map(([l,v])=>`<div class="seller-stat"><strong>${v}</strong><span>${l}</span></div>`).join("")}</div>`;
   }
 </script>
+<script>
+  // Étape 2 : annonces partagées via Supabase
+  async function syncProducts(){
+    if(!db)return;
+    const {data:rows,error}=await db.from("products").select("*").order("created_at",{ascending:false}).limit(30);
+    if(error)return showToast("Annonces : "+error.message);
+    const {data:priv}=await db.from("product_private").select("*");
+    state.products=rows.map(r=>{
+      const x=(priv||[]).find(p=>p.product_id===r.id);
+      return {...r.data,...(x?x.data:{}),id:r.id,status:r.status};
+    });
+    persist();renderHome();
+    if(!$("view-admin").classList.contains("hidden"))renderAdmin();
+  }
+
+  async function publishProduct(e){
+    e.preventDefault();
+    const before=state.products[0]?.id;
+    submitProduct(e);
+    const p=state.products[0];
+    if(!p||p.id===before)return;
+    const {vendorPrivate:v,verifyPhoto,status,...pub}=p;
+    pub.vendorPrivate={firstName:v.firstName,lastName:v.lastName,faculty:v.faculty};
+    let {error}=await db.from("products").insert({id:p.id,data:pub});
+    if(!error)({error}=await db.from("product_private").insert({product_id:p.id,data:{vendorPrivate:v,verifyPhoto}}));
+    if(error)showToast("Envoi impossible : "+error.message);
+  }
+  $("sellForm").removeEventListener("submit",submitProduct);
+  $("sellForm").addEventListener("submit",publishProduct);
+
+  moderate=async function(id,status){
+    const {data,error}=await db.from("products").update({status}).eq("id",id).select("id");
+    if(error||!data.length)return showToast("Refusé : connectez-vous avec le compte Admin.");
+    showToast("Annonce mise à jour.");
+    await syncProducts();
+  };
+
+  const localShowView=showView;
+  showView=function(name){
+    localShowView(name);
+    if(name==="home"||name==="admin")syncProducts();
+  };
+  syncProducts();
+</script>
 </body>
 </html>
