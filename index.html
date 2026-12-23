@@ -35,7 +35,7 @@
     <section id="view-account" class="hidden"><div class="card card-body" id="accountContent"></div></section>
     <section id="view-admin" class="hidden"><div id="adminContent"></div></section>
   </main>
-  <nav class="bottom-nav" aria-label="Navigation principale"><button id="tab-home" class="active" onclick="showView('home')"><span class="nav-icon">⌂</span>Accueil</button><button id="tab-discussions" onclick="showView('discussions')"><span class="nav-icon">▱</span>Discussion</button><button id="tab-sell" onclick="showView('sell')"><span class="nav-icon">＋</span>Vendre</button><button id="tab-account" onclick="showView('account')"><span class="nav-icon">○</span>Compte</button><button id="tab-admin" onclick="showView('admin')"><span class="nav-icon">▣</span>Admin</button></nav>
+  <nav class="bottom-nav" aria-label="Navigation principale"><button id="tab-home" class="active" onclick="showView('home')"><span class="nav-icon">⌂</span>Accueil</button><button id="tab-discussions" onclick="showView('discussions')"><span class="nav-icon">▱</span>Discussion</button><button id="tab-sell" onclick="showView('sell')"><span class="nav-icon">＋</span>Vendeur</button><button id="tab-account" onclick="showView('account')"><span class="nav-icon">○</span>Compte</button><button id="tab-admin" onclick="showView('admin')"><span class="nav-icon">▣</span>Admin</button></nav>
   <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true"><div class="lightbox-top"><span id="lbTitle" class="lightbox-title">Aperçu photo</span><button class="lb-close" type="button" onclick="closeLightbox()">Fermer</button></div><div id="lbStage" class="lightbox-stage"><img id="lbImg" alt="Aperçu agrandi" /></div></div>
   <div id="adminGate" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-card"><h3 id="gateTitle">Espace Admin verrouillé</h3><p id="gateText"></p><form id="gateForm"><div class="field"><label for="gateCode">Code de démonstration</label><input id="gateCode" required type="password" minlength="4" autocomplete="new-password" /></div><div class="field hidden" id="gateConfirmWrap"><label for="gateConfirm">Confirmer le code</label><input id="gateConfirm" type="password" minlength="4" autocomplete="new-password" /></div><div class="modal-actions"><button class="btn btn-outline" type="button" onclick="closeAdminGate()">Annuler</button><button class="btn btn-primary" type="submit" id="gateSubmit">Déverrouiller</button></div></form></div></div>
   <div id="toast" class="toast" role="status"></div>
@@ -275,7 +275,58 @@
     localShowView(name);
     if(name==="home"||name==="admin")syncProducts();
   };
+  // Onglet Vendeur
+  renderSellerWorkspace=async function(){
+    const root=$("sellerDashboard"),form=$("sellerFormCard");
+    form.classList.add("hidden");root.classList.remove("hidden");
+    if(!await loadAccount()){root.innerHTML=`<div class="card card-body"><p>Connectez-vous pour vendre un produit.</p><button class="btn btn-blue" onclick="showView('account')">Se connecter</button></div>`;return;}
+    const mine=state.products.filter(p=>p.vendorId===account.id);
+    const sales=state.reservations.filter(r=>mine.some(p=>p.id===r.productId));
+    const sum=list=>money(list.reduce((a,r)=>a+(Number(r.price)||0)*r.qty,0));
+    const today=new Date().toDateString();
+    const label={approved:"En ligne",pending:"En attente",rejected:"Refusé"};
+    const items=mine.map(p=>`<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e8f0">
+      <img src="${escapeAttr(p.productPhotos?.[0]||"")}" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--blue-soft)">
+      <div style="flex:1;min-width:0"><strong>${escapeHtml(p.title)}</strong><div>${money(p.price)}</div><small>Stock : ${Number(p.qty)||0} · ${label[p.status]||escapeHtml(String(p.status))}</small>${p.status==="approved"&&p.qty>0?`<button type="button" class="btn btn-outline btn-inline" style="display:block;margin-top:6px" onclick="markSold(${Number(p.id)})">Marquer comme vendu</button>`:""}</div></div>`).join("")||"<p>Aucun produit. Appuyez sur « Ajouter un produit ».</p>";
+    const tile=(icon,text,action)=>`<button type="button" class="btn btn-outline" style="flex:1;flex-direction:column;padding:12px 4px" onclick="${action}"><span style="font-size:24px;display:block">${icon}</span>${text}</button>`;
+    root.innerHTML=`<div class="card card-body" style="background:var(--blue-soft)"><div>Portefeuille revenus</div><strong style="font-size:30px;color:#0b8a63">${sum(sales)}</strong></div>
+      <button class="btn btn-blue" style="margin:12px 0;width:100%" onclick="showSellerForm()">＋ Ajouter un produit</button>
+      <h3>Historique</h3>
+      <div style="display:flex;gap:8px">${tile("📦","Mes produits","document.getElementById('myProducts').scrollIntoView({behavior:'smooth'})")}${tile("📈","Revenus","showStats()")}</div>
+      <div class="card card-body" id="myProducts" style="margin-top:14px"><h3 style="margin-top:0">Mes produits (${mine.length})</h3><div style="max-height:320px;overflow-y:auto">${items}</div></div>
+      <h3>Aperçu</h3>
+      <div class="stat-grid"><div class="seller-stat"><strong>${sum(sales.filter(r=>new Date(r.createdAt||r.date||0).toDateString()===today))}</strong><span>Revenus du jour</span></div><div class="seller-stat"><strong>${sum(sales)}</strong><span>Revenu total</span></div></div>`;
+  };
+  const baseSync=syncProducts;
+  syncProducts=async function(){
+    await baseSync();
+    const {data:sold}=await db.from("sales").select("*");
+    if(sold){state.reservations=sold.map(r=>({productId:r.product_id,price:Number(r.price),qty:r.qty,createdAt:r.created_at}));persist();}
+    if(!$("view-sell").classList.contains("hidden")&&$("sellerFormCard").classList.contains("hidden"))await renderSellerWorkspace();
+  };
+  async function markSold(id){
+    if(!confirm("Confirmer la vente d’un exemplaire ?"))return;
+    const {error}=await db.rpc("mark_sold",{p_id:id});
+    if(error)return showToast("Erreur : "+error.message);
+    showToast("Vente enregistrée.");
+    await syncProducts();
+  }
+  const tabShowView=showView;
+  showView=function(name){tabShowView(name);if(name==="sell")syncProducts();};
   syncProducts();
+  // Onglet Admin réservé au compte Admin
+  async function updateAdminTab(){
+    const tab=$("tab-admin");
+    let admin=false;
+    if(db){
+      const {data:{session}}=await db.auth.getSession();
+      if(session){const {data}=await db.from("admins").select("user_id").eq("user_id",session.user.id).maybeSingle();admin=!!data;}
+    }
+    tab.style.display=admin?"":"none";
+    if(!admin&&!$("view-admin").classList.contains("hidden"))showView("home");
+  }
+  $("tab-admin").style.display="none";
+  db?.auth.onAuthStateChange(()=>setTimeout(updateAdminTab,0));
 </script>
 </body>
 </html>
