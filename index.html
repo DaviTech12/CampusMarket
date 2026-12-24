@@ -292,7 +292,7 @@
     root.innerHTML=`<div class="card card-body" style="background:var(--blue-soft)"><div>Portefeuille revenus</div><strong style="font-size:30px;color:#0b8a63">${sum(sales)}</strong></div>
       <button class="btn btn-blue" style="margin:12px 0;width:100%" onclick="showSellerForm()">＋ Ajouter un produit</button>
       <h3>Historique</h3>
-      <div style="display:flex;gap:8px">${tile("📦","Mes produits","document.getElementById('myProducts').scrollIntoView({behavior:'smooth'})")}${tile("📈","Revenus","showStats()")}</div>
+      <div style="display:flex;gap:8px">${tile("📦","Mes produits","document.getElementById('myProducts').scrollIntoView({behavior:'smooth'})")}${tile("📈","Statistiques","showStats()")}</div>
       <div class="card card-body" id="myProducts" style="margin-top:14px"><h3 style="margin-top:0">Mes produits (${mine.length})</h3><div style="max-height:320px;overflow-y:auto">${items}</div></div>
       <h3>Aperçu</h3>
       <div class="stat-grid"><div class="seller-stat"><strong>${sum(sales.filter(r=>new Date(r.createdAt||r.date||0).toDateString()===today))}</strong><span>Revenus du jour</span></div><div class="seller-stat"><strong>${sum(sales)}</strong><span>Revenu total</span></div></div>`;
@@ -441,7 +441,7 @@
     const before=state.products[0]?.id;
     baseSubmit(e);
     const p=state.products[0];
-    if(p&&p.id!==before){p.stockMax=Number(p.qty);p.phone=phone;persist();}
+    if(p&&p.id!==before){p.stockMax=Number(p.qty);p.firstPrice=Number(p.price);p.phone=phone;persist();}
   };
 
   const phoneDetail=openDetail;
@@ -633,19 +633,31 @@
   document.querySelector("header").insertAdjacentHTML("beforeend",`<button type="button" aria-label="Menu" onclick="openMenu()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);width:46px;height:46px;border:0;border-radius:14px;background:#fbbf24;color:#0b1430;font-size:24px">☰</button>`);
 
   const reviewDetail=openDetail;
+  let picked=0;
   openDetail=async function(id){
     reviewDetail(id);
     const p=state.products.find(x=>x.id===id);if(!p||!db||!p.vendorId)return;
-    const {data}=await db.from("reviews").select("stars,comment").eq("seller",p.vendorId);
+    const {data}=await db.from("reviews").select("reviewer,stars,comment").eq("seller",p.vendorId);
     if(!data)return;
-    const score=(15+data.reduce((a,r)=>a+r.stars,0))/(5+data.length);
-    $("reviewBox")?.remove();
-    $("detailContent").insertAdjacentHTML("beforeend",`<div id="reviewBox" class="card card-body" style="margin-top:14px"><h3>${data.length?`⭐ ${score.toFixed(1)}/5 · ${data.length} avis`:"Nouveau vendeur"}</h3>${data.filter(r=>r.comment).map(r=>`<p>${"★".repeat(r.stars)} ${escapeHtml(r.comment)}</p>`).join("")}${me&&p.vendorId!==me?`<select id="rStars" aria-label="Note"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select><textarea id="rText" maxlength="500" placeholder="Votre commentaire" style="margin:8px 0"></textarea><button type="button" class="btn btn-blue" onclick="rate('${p.vendorId}',${id})">Noter le vendeur</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="report('${p.vendorId}')">⚠️ Signaler ce vendeur</button>`:""}</div>`);
+    let who={};
+    if(me&&data.length){const r=await db.rpc("public_profiles",{ids:data.map(x=>x.reviewer)});(r.data||[]).forEach(x=>who[x.id]=x);}
+    const notes=data.filter(r=>r.stars),score=(15+notes.reduce((a,r)=>a+r.stars,0))/(5+notes.length);
+    const rows=data.map(r=>{const u=who[r.reviewer]||{},name=((u.first_name||"")+" "+(u.last_name||"")).trim()||"Utilisateur";
+      return `<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="display:flex;align-items:center;gap:10px"><span class="chat-avatar" style="background:var(--blue-soft)">${u.photo_url?`<img src="${escapeAttr(u.photo_url)}" alt="">`:escapeHtml(name[0])}</span><strong>${escapeHtml(name)}</strong></summary><p style="color:#fbbf24;margin:8px 0 0">${r.stars?"★".repeat(r.stars)+"☆".repeat(5-r.stars):""}</p><p>${escapeHtml(r.comment||"")}</p></details>`;}).join("");
+    picked=0;$("reviewBox")?.remove();
+    $("detailContent").insertAdjacentHTML("beforeend",`<div id="reviewBox" class="card card-body" style="margin-top:14px"><h3>${notes.length?`⭐ ${score.toFixed(1)}/5 · ${notes.length} note(s)`:"Pas encore de note"}</h3>${me&&p.vendorId!==me?`<div style="display:flex;justify-content:space-between">${[1,2,3,4,5].map(n=>`<button type="button" class="star" aria-label="${n} étoile(s)" onclick="pick(${n})" style="border:0;background:none;color:#fbbf24;font-size:40px;padding:0 6px">☆</button>`).join("")}</div><button type="button" class="btn btn-blue" onclick="rate('${p.vendorId}',${id})">Noter</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="writeComment('${p.vendorId}',${id})">💬 Ajouter un commentaire</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="report('${p.vendorId}')">⚠️ Signaler ce vendeur</button>`:""}<h3>Avis des utilisateurs</h3>${rows||"<p>Aucun avis.</p>"}</div>`);
   };
-  async function rate(seller,id){
-    const {error}=await db.from("reviews").upsert({reviewer:me,seller,stars:Number($("rStars").value),comment:$("rText").value.trim()});
-    if(error)return showToast("Écrivez d’abord au vendeur pour le noter.");
-    showToast("Merci pour votre avis.");openDetail(id);
+  function pick(n){picked=n;document.querySelectorAll(".star").forEach((b,i)=>b.textContent=i<n?"★":"☆");}
+  async function saveReview(seller,id,values){
+    const {error}=await db.from("reviews").upsert({reviewer:me,seller,...values});
+    if(error){showToast("Écrivez d’abord un message à ce vendeur.");return false;}
+    showToast("Merci pour votre avis.");openDetail(id);return true;
+  }
+  function rate(seller,id){if(!picked)return showToast("Touchez une étoile.");saveReview(seller,id,{stars:picked});}
+  function writeComment(seller,id){
+    document.body.insertAdjacentHTML("beforeend",`<div id="editBox" style="position:fixed;inset:0;z-index:75;background:#0009;padding:16px"><form class="card card-body"><h3>Nouveau message</h3><textarea id="rText" maxlength="500" required placeholder="Votre commentaire" style="min-height:110px"></textarea><button class="btn btn-blue" style="margin-top:10px">Commenter</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="history.back()">Annuler</button></form></div>`);
+    const box=$("editBox");$("rText").focus();
+    box.querySelector("form").onsubmit=async e=>{e.preventDefault();if(await saveReview(seller,id,{comment:$("rText").value.trim()}))history.back();};
   }
   async function report(seller){
     const reason=prompt("Pourquoi signalez-vous ce vendeur ?");if(!reason)return;
@@ -727,7 +739,7 @@
     $("sortBy").addEventListener("change",async()=>{
       if($("sortBy").value==="rating"&&db){
         const {data}=await db.from("reviews").select("seller,stars"),sum={};
-        (data||[]).forEach(r=>{const s=sum[r.seller]||=[15,5];s[0]+=r.stars;s[1]++;});
+        (data||[]).filter(r=>r.stars).forEach(r=>{const s=sum[r.seller]||=[15,5];s[0]+=r.stars;s[1]++;});
         scores=Object.fromEntries(Object.entries(sum).map(([k,v])=>[k,v[0]/v[1]]));
       }
       sortCards();
@@ -740,7 +752,7 @@
   // Bouton Retour du téléphone et photos en plein écran
   (()=>{
     const stack=[];let cur={v:"home"},nextId=null,restoring=false;
-    const remember=undo=>{stack.push(undo);history.pushState({n:stack.length},"");};
+    const remember=window.remember=undo=>{stack.push(undo);history.pushState({n:stack.length},"");};
     const navView=showView;
     showView=function(name){
       const next={v:name,id:name==="detail"?nextId:null},prev=cur;
@@ -778,9 +790,62 @@
     $("detailContent").addEventListener("click",e=>{
       const img=e.target.closest("img"),p=state.products.find(x=>x.id===cur.id);
       const i=img&&p?.productPhotos?.indexOf(img.getAttribute("src"));
-      if(i>=0){e.stopPropagation();showPhotos(p.productPhotos,i);}
+      if(img&&i>=0){e.stopPropagation();showPhotos(p.productPhotos,i);}
     },true);
   })();
+</script>
+<style>
+  :root[data-light],:root[data-light] body{--ink:#0f1b3d;--navy:#14306f;--paper:#f4f7ff;--card:#fff;--line:#cdd8f5;--muted:#53618a;--blue-soft:#e3ebff;--mint-soft:#dcf7ec;--amber-soft:#fff1c2;--red-soft:#ffe3e6;--amber:#8a5a00;--mint:#08734e;--red:#b4232f;color:var(--ink);color-scheme:light}
+  :root[data-light]{background:#f4f7ff}
+  :root[data-light] .card,:root[data-light] .seller-stat,:root[data-light] .vendor-summary,:root[data-light] .notice,:root[data-light] .seller-hero,:root[data-light] .btn-outline,:root[data-light] .bottom-nav{background:#fff;color:var(--ink)}
+  :root[data-light] input,:root[data-light] textarea,:root[data-light] select,:root[data-light] .search-bar{background:#fff!important;color:#0f1b3d!important}
+  :root[data-light] .bottom-nav button{color:#53618a}
+  :root[data-light] .price,:root[data-light] .welcome b{color:#b45309}
+  .nav-icon img{width:24px;height:24px;border-radius:50%;object-fit:cover;vertical-align:middle}
+</style>
+<script>
+  // Thème, FAQ, statistiques et photo de l'onglet Compte
+  function setTheme(light){document.documentElement.toggleAttribute("data-light",light);try{localStorage.setItem("cm_theme",light?"clair":"sombre");}catch(e){}}
+  try{setTheme(localStorage.getItem("cm_theme")==="clair");}catch(e){}
+  const settingsUI=openSettings;
+  openSettings=function(){
+    settingsUI();
+    $("panel").insertAdjacentHTML("beforeend",`<div class="card card-body" style="margin-top:14px"><h3>Thème</h3><button type="button" class="btn btn-outline" onclick="setTheme(false)">🌙 Sombre</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="setTheme(true)">☀️ Clair</button></div>`);
+  };
+  openFaq=function(){
+    const faq=[["Comment vendre ?","Créez un compte, ouvrez Vendeur puis « Ajouter un produit ». L’Admin valide l’annonce."],["Comment acheter ?","Ouvrez un produit, puis appelez le vendeur ou écrivez-lui."],["Comment modifier un produit ?","Dans Vendeur, touchez le produit dans « Mes produits »."],["Que veut dire « Rupture de stock » ?","Le vendeur n’a plus d’exemplaire. Il peut remettre une quantité."],["Le paiement se fait-il sur le site ?","Non. Vous vous arrangez directement avec le vendeur."],["Comment éviter les arnaques ?","Vérifiez le produit avant de payer et n’envoyez pas d’argent à l’avance."],["Qui voit mon numéro ?","Les personnes qui ouvrent la fiche de votre produit."],["Comment noter un vendeur ?","Écrivez-lui d’abord, puis choisissez vos étoiles sur la fiche du produit."],["Comment changer le thème ?","Menu ☰, Paramètres, puis Sombre ou Clair."],["Mot de passe oublié ?","Contactez l’Admin par la page Contact."]];
+    panel("Foire aux questions",faq.map(([q,a])=>`<details class="card card-body" style="margin-bottom:10px"><summary><strong>${q}</strong></summary><p>${a}</p></details>`).join(""));
+  };
+  showStats=function(){
+    const mine=state.products.filter(p=>p.vendorId===me);
+    let total=0,units=0,up=0,down=0;
+    const blocks=mine.map(p=>{
+      const by={};
+      state.reservations.filter(r=>r.productId===p.id).forEach(r=>{
+        by[r.price]=(by[r.price]||0)+r.qty;units+=r.qty;total+=r.price*r.qty;
+        const d=(r.price-(p.firstPrice||r.price))*r.qty;if(d>0)up+=d;else down-=d;
+      });
+      return `<div class="card card-body" style="margin-bottom:10px"><strong>${escapeHtml(p.title)}</strong><br>Prix de départ : ${money(p.firstPrice||p.price)}<br>Prix actuel : ${money(p.price)}${Object.entries(by).map(([price,q])=>`<br>${q} vendu(s) à ${money(Number(price))} = ${money(price*q)}`).join("")||"<br>Aucune vente."}</div>`;
+    }).join("");
+    const stat=(v,t)=>`<div class="seller-stat"><strong>${v}</strong><span>${t}</span></div>`;
+    panel("Statistiques",`<div class="stat-grid">${stat(mine.length,"Produits")}${stat(units,"Unités vendues")}${stat(money(total),"Total des ventes")}${stat(money(up),"Gagné grâce aux hausses")}${stat(money(down),"Perdu avec les baisses")}</div>${blocks}`);
+  };
+  const formUI=showSellerForm;
+  showSellerForm=function(...args){
+    formUI(...args);
+    remember(()=>{if($("view-sell").classList.contains("hidden")||$("sellerFormCard").classList.contains("hidden"))return false;renderSellerWorkspace();return true;});
+  };
+  async function accountIcon(){
+    const icon=document.querySelector("[onclick=\"showView('account')\"] .nav-icon");
+    const {data:{session}}=await db.auth.getSession();
+    if(!icon)return;
+    let url="";
+    if(session){const {data}=await db.rpc("public_profiles",{ids:[session.user.id]});url=data?.[0]?.photo_url||"";}
+    icon.innerHTML=url?`<img src="${escapeAttr(url)}" alt="">`:"○";
+  }
+  if(db){db.auth.onAuthStateChange(()=>setTimeout(accountIcon,0));accountIcon();}
+  const iconShowView=showView;
+  showView=function(name){iconShowView(name);if(db)accountIcon();};
 </script>
 
 </body>
