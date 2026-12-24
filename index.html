@@ -93,14 +93,14 @@
   function showView(name){if(name==="admin"&&!currentAdminUnlocked){openAdminGate();return;}["home","detail","sell","discussions","account","admin"].forEach(v=>document.getElementById("view-"+v).classList.toggle("hidden",v!==name));["home","sell","discussions","account","admin"].forEach(v=>document.getElementById("tab-"+v).classList.toggle("active",v===name));if(name==="home")renderHome();if(name==="sell"){renderDraftPreviews();renderProfilePreview();renderSellerWorkspace();}if(name==="discussions")renderDiscussions();if(name==="account")renderAccount();if(name==="admin")renderAdmin();window.scrollTo({top:0,behavior:"smooth"});}
   function publicVendor(p){const v=p.vendorPrivate||{};return {name:[v.firstName,v.lastName].filter(Boolean).join(" ")||"Vendeur vérifié",faculty:v.faculty||"Faculté non renseignée",photo:p.vendorProfilePhoto||null};}
   function avatarMarkup(v,className="mini-avatar"){return v.photo?`<div class="${className}"><img src="${v.photo}" alt="Photo de ${escapeAttr(v.name)}"></div>`:`<div class="${className}">${escapeHtml((v.name||"V").slice(0,1).toUpperCase())}</div>`;}
-  function renderHome(){const q=document.getElementById("searchInput").value.trim().toLowerCase(),list=document.getElementById("productList"),items=state.products.filter(p=>p.status==="approved"&&p.title.toLowerCase().includes(q));if(!items.length){list.innerHTML='<div class="empty">Aucune annonce ne correspond à votre recherche.</div>';return;}list.innerHTML=items.map(p=>{const photos=p.productPhotos?.length?p.productPhotos:[placeholderImg(p.title)],sold=p.qty<=0,v=publicVendor(p);return `<article class="card product-card" onclick="openDetail(${p.id})"><img class="main-photo" src="${photos[0]}" alt="${escapeAttr(p.title)}"><div class="card-body"><div class="row row-start"><span class="badge badge-blue">▧ ${photos.length}</span>${sold?`<span class="badge badge-red">${p.stockMax>1?"Rupture de stock":"Déjà acheté"}</span>`:'<span class="badge badge-green">✓ Vérifié</span>'}</div><h3 style="margin:9px 0 4px;font-size:14px;line-height:1.2">${escapeHtml(p.title)}</h3><div class="row"><span class="price">${money(p.price)}</span><span class="muted">${sold?"Épuisé":"Stock : "+p.qty}</span></div><div class="vendor-public">${avatarMarkup(v)}<span><strong>${escapeHtml(v.name)}</strong>${escapeHtml(v.faculty)}</span></div></div></article>`;}).join("");}
-  function openDetail(id){const p=state.products.find(x=>x.id===id);if(!p)return;const photos=p.productPhotos?.length?p.productPhotos:[placeholderImg(p.title)],v=publicVendor(p);document.getElementById("detailContent").innerHTML=`<article class="card"><img id="detailMainImg" class="main-photo" src="${photos[0]}" alt="${escapeAttr(p.title)}" onclick="openLightbox(this.src,'${escapeAttr(p.title)}')"><div class="card-body">${p.qty===0?`<div class="notice notice-danger">${p.stockMax>1?"Rupture de stock.":"Ce produit a déjà été acheté."}</div>`:''}<div class="row row-start"><span class="badge badge-green">✓ Vendeur vérifié</span><span class="badge badge-blue">▧ ${photos.length} photo${photos.length>1?"s":""}</span></div><h2 style="margin:12px 0 5px;font-size:23px">${escapeHtml(p.title)}</h2><div class="price">${money(p.price)}</div><p style="font-size:14px;line-height:1.55">${escapeHtml(p.desc)}</p><div class="vendor-summary" style="display:flex;align-items:center;gap:10px">${avatarMarkup(v,"chat-avatar")}<span><strong>Vendeur : ${escapeHtml(v.name)}</strong><br>Faculté : ${escapeHtml(v.faculty)}</span></div><div class="thumbs">${photos.map((src,i)=>`<img src="${src}" class="${i===0?"selected":""}" alt="Photo ${i+1}" onclick="swapDetailPhoto(this,${p.id},${i})">`).join("")}</div><div class="divider"></div><div class="field"><label for="buyQty">Quantité souhaitée · disponible : ${p.qty}</label><input id="buyQty" type="number" min="1" max="${Math.max(1,p.qty)}" value="1" ${p.qty===0?"disabled":""}></div><button class="btn btn-blue" onclick="startDiscussion(${p.id})">▱ Envoyer un message au vendeur</button><a class="btn call-admin" style="margin-top:9px;text-decoration:none" href="tel:${escapeAttr(ADMIN_CONTACT.phone.replace(/\s/g,""))}"><span class="phone-icon">☎</span> Appeler l’Admin · ${escapeHtml(ADMIN_CONTACT.phone)}</a></div></article>`;showView("detail");}
+  function renderHome(){const q=document.getElementById("searchInput").value.trim().toLowerCase(),list=document.getElementById("productList"),items=state.products.filter(p=>p.status==="approved"&&p.title.toLowerCase().includes(q));if(!items.length){list.innerHTML='<div class="empty">Aucune annonce ne correspond à votre recherche.</div>';return;}list.innerHTML=items.map(p=>{const photos=p.productPhotos?.length?p.productPhotos:[placeholderImg(p.title)],sold=p.qty<=0,v=publicVendor(p);return `<article class="card product-card" onclick="openDetail(${p.id})"><img loading="lazy" decoding="async" class="main-photo" src="${photos[0]}" alt="${escapeAttr(p.title)}"><div class="card-body"><div class="row row-start"><span class="badge badge-blue">▧ ${photos.length}</span>${sold?`<span class="badge badge-red">${p.stockMax>1?"Rupture de stock":"Déjà acheté"}</span>`:'<span class="badge badge-green">✓ Validée</span>'}</div><h3 style="margin:9px 0 4px;font-size:14px;line-height:1.2">${escapeHtml(p.title)}</h3><div class="row"><span class="price">${money(p.price)}</span><span class="muted">${sold?"Épuisé":"Stock : "+p.qty}</span></div><div class="vendor-public">${avatarMarkup(v)}<span><strong>${escapeHtml(v.name)}</strong>${escapeHtml(v.faculty)}</span></div></div></article>`;}).join("");}
+  function openDetail(id){const p=state.products.find(x=>x.id===id);if(!p)return;const photos=p.productPhotos?.length?p.productPhotos:[placeholderImg(p.title)],v=publicVendor(p);document.getElementById("detailContent").innerHTML=`<article class="card"><img id="detailMainImg" class="main-photo" src="${photos[0]}" alt="${escapeAttr(p.title)}" onclick="openLightbox(this.src,'${escapeAttr(p.title)}')"><div class="card-body">${p.qty===0?`<div class="notice notice-danger">${p.stockMax>1?"Rupture de stock.":"Ce produit a déjà été acheté."}</div>`:''}<div class="row row-start"><span class="badge badge-green">✓ Annonce validée</span><span class="badge badge-blue">▧ ${photos.length} photo${photos.length>1?"s":""}</span></div><h2 style="margin:12px 0 5px;font-size:23px">${escapeHtml(p.title)}</h2><div class="price">${money(p.price)}</div><p style="font-size:14px;line-height:1.55">${escapeHtml(p.desc)}</p><div class="vendor-summary" style="display:flex;align-items:center;gap:10px">${avatarMarkup(v,"chat-avatar")}<span><strong>Vendeur : ${escapeHtml(v.name)}</strong><br>Faculté : ${escapeHtml(v.faculty)}</span></div><div class="thumbs">${photos.map((src,i)=>`<img src="${src}" class="${i===0?"selected":""}" alt="Photo ${i+1}" onclick="swapDetailPhoto(this,${p.id},${i})">`).join("")}</div><div class="divider"></div><div class="field"><label for="buyQty">Quantité souhaitée · disponible : ${p.qty}</label><input id="buyQty" type="number" min="1" max="${Math.max(1,p.qty)}" value="1" ${p.qty===0?"disabled":""}></div><button class="btn btn-blue" onclick="startDiscussion(${p.id})">▱ Envoyer un message au vendeur</button><a class="btn call-admin" style="margin-top:9px;text-decoration:none" href="tel:${escapeAttr(ADMIN_CONTACT.phone.replace(/\s/g,""))}"><span class="phone-icon">☎</span> Appeler l’Admin · ${escapeHtml(ADMIN_CONTACT.phone)}</a></div></article>`;showView("detail");}
   function startDiscussion(id){const qtyInput=document.getElementById("buyQty"),fromDetail=!document.getElementById("view-detail").classList.contains("hidden");draftMessage="";if(fromDetail&&qtyInput&&!qtyInput.disabled){const p=state.products.find(x=>x.id===id),qty=Math.min(Math.max(1,Math.floor(Number(qtyInput.value))||1),p?.qty||1);draftMessage=`Bonjour, je suis intéressé(e) par « ${p?.title||""} » (quantité : ${qty}). Est-il toujours disponible ?`;}currentDiscussionProductId=id;currentRole="buyer";showView("discussions");}
   function isMyProduct(p){const s=state.sellerProfile;return !!s&&(p.vendorId===s.id||p.vendorPrivate?.email===s.email);}
   function setRole(role){currentRole=role;draftMessage="";renderDiscussions();}
   function renderDiscussions(){const root=document.getElementById("discussionContent"),threads=state.discussions||[],focus=state.products.find(p=>p.id===currentDiscussionProductId),focusThread=focus?threads.find(t=>t.productId===focus.id):null;if(!focus&&!threads.length){root.innerHTML='<div class="eyebrow">Messagerie</div><h2 style="margin:5px 0 12px;font-size:24px">Discussion</h2><div class="empty card">Aucune discussion pour le moment.<br>Ouvrez un produit puis appuyez sur « Envoyer un message au vendeur ».</div>';return;}let html='<div class="row"><div><div class="eyebrow">Messagerie</div><h2 style="margin:5px 0 3px;font-size:24px">Discussion</h2></div><a class="btn call-admin btn-inline" style="text-decoration:none" href="tel:'+escapeAttr(ADMIN_CONTACT.phone.replace(/\s/g,""))+'"><span class="phone-icon">☎</span> Appeler l’Admin</a></div>';if(focus){const v=publicVendor(focus),messages=focusThread?.messages||[];html+=`<div class="discussion-item" style="margin-top:14px"><strong>${escapeHtml(focus.title)}</strong><div class="muted">Avec ${escapeHtml(v.name)} · ${escapeHtml(v.faculty)}</div>${messages.length?messages.map(m=>`<div class="message ${m.from==="buyer"?"message-buyer":"message-seller"}"><strong style="display:block;font-size:11px">${m.from==="buyer"?"Acheteur":"Vendeur"}</strong>${escapeHtml(m.text)}<div class="muted" style="margin-top:4px">${new Date(m.createdAt).toLocaleString("fr-FR")}</div></div>`).join(""): '<p class="muted" style="margin:12px 0">Écrivez au vendeur pour demander une disponibilité ou des précisions.</p>'}${isMyProduct(focus)?`<div class="row" style="margin-top:12px"><button type="button" class="btn ${currentRole==="buyer"?"btn-blue":"btn-outline"}" onclick="setRole('buyer')">Écrire comme acheteur</button><button type="button" class="btn ${currentRole==="seller"?"btn-blue":"btn-outline"}" onclick="setRole('seller')">Répondre comme vendeur</button></div><p class="field-help">Test sur un seul téléphone, en attendant le backend.</p>`:""}<form onsubmit="sendDiscussionMessage(event)" style="margin-top:12px"><div class="field"><label for="discussionMessage">Votre message</label><textarea id="discussionMessage" required placeholder="${currentRole==="seller"?"Votre réponse à l’acheteur":"Bonjour, le produit est-il toujours disponible ?"}">${escapeHtml(draftMessage)}</textarea></div><button class="btn btn-blue" type="submit">Envoyer le message</button></form></div>`;}html+='<h3 class="kicker" style="margin:20px 0 9px">Mes discussions</h3>';html+=threads.length?threads.map(t=>{const p=state.products.find(x=>x.id===t.productId);if(!p)return"";const v=publicVendor(p),last=t.messages?.[t.messages.length-1];return `<button class="discussion-item" style="width:100%;text-align:left;margin-bottom:9px" onclick="startDiscussion(${p.id})"><strong>${escapeHtml(p.title)}</strong><div class="muted">${escapeHtml(v.name)} · ${escapeHtml(v.faculty)}</div><div style="font-size:12px;margin-top:6px">${escapeHtml(last?.text||"Nouvelle discussion")}</div></button>`;}).join(""):'<div class="empty card">Aucune discussion enregistrée sur cet appareil.</div>';root.innerHTML=html;}
   function sendDiscussionMessage(e){e.preventDefault();const text=document.getElementById("discussionMessage")?.value.trim(),p=state.products.find(x=>x.id===currentDiscussionProductId);if(!text||!p)return;let thread=(state.discussions||[]).find(t=>t.productId===p.id);if(!thread){thread={id:Date.now(),productId:p.id,messages:[]};state.discussions.unshift(thread);}thread.messages.push({from:currentRole==="seller"&&isMyProduct(p)?"seller":"buyer",text,createdAt:new Date().toISOString()});draftMessage="";persist();renderDiscussions();showToast("Message enregistré dans cette discussion locale.");}
-  function renderSellerWorkspace(){const root=document.getElementById("sellerDashboard"),form=document.getElementById("sellerFormCard");if(!root||!form)return;if(!state.sellerProfile){root.classList.add("hidden");form.classList.remove("hidden");return;}const s=state.sellerProfile,products=state.products.filter(p=>p.vendorId===s.id||p.vendorPrivate?.email===s.email),posted=products.length,pending=products.filter(p=>p.status==="pending").length,sold=state.reservations.filter(r=>products.some(p=>p.id===r.productId)).length,requested=(state.discussions||[]).filter(t=>products.some(p=>p.id===t.productId)).length,gain=state.reservations.filter(r=>products.some(p=>p.id===r.productId)).reduce((a,r)=>a+(Number(r.price)||0)*r.qty,0),v={name:[s.firstName,s.lastName].filter(Boolean).join(" "),faculty:s.faculty,photo:s.photo};root.classList.remove("hidden");form.classList.add("hidden");root.innerHTML=`<div class="card card-body seller-hero"><div class="row row-start">${avatarMarkup(v,"seller-avatar")}<div><div class="eyebrow">Espace vendeur</div><h2 style="margin:4px 0;font-size:22px">${escapeHtml(v.name)}</h2><div class="muted">${escapeHtml(v.faculty||"")}</div><span class="badge badge-green" style="margin-top:8px">✓ Vendeur vérifié</span></div></div><label class="file-button" style="margin-top:14px">Modifier ma photo de profil<input id="sellerProfileChange" type="file" accept="image/*"></label></div><div class="stat-grid"><div class="seller-stat"><strong>${requested}</strong><span>Produits demandés</span></div><div class="seller-stat"><strong>${pending}</strong><span>En attente</span></div><div class="seller-stat"><strong>${sold}</strong><span>Produits vendus</span></div><div class="seller-stat"><strong>${posted}</strong><span>Articles postés</span></div><div class="seller-stat"><strong>${posted?Math.round((sold/posted)*100):0}%</strong><span>Taux de vente</span></div><div class="seller-stat"><strong>${money(gain)}</strong><span>Gain total</span></div></div><button class="btn btn-blue" onclick="showSellerForm()">＋ Ajouter un autre produit à vendre</button><p class="field-help" style="margin-top:12px">Les messages restent enregistrés localement sur cet appareil tant qu’aucun backend n’est connecté.</p>`;document.getElementById("sellerProfileChange").addEventListener("change",handleProfilePhoto);}
+  function renderSellerWorkspace(){const root=document.getElementById("sellerDashboard"),form=document.getElementById("sellerFormCard");if(!root||!form)return;if(!state.sellerProfile){root.classList.add("hidden");form.classList.remove("hidden");return;}const s=state.sellerProfile,products=state.products.filter(p=>p.vendorId===s.id||p.vendorPrivate?.email===s.email),posted=products.length,pending=products.filter(p=>p.status==="pending").length,sold=state.reservations.filter(r=>products.some(p=>p.id===r.productId)).length,requested=(state.discussions||[]).filter(t=>products.some(p=>p.id===t.productId)).length,gain=state.reservations.filter(r=>products.some(p=>p.id===r.productId)).reduce((a,r)=>a+(Number(r.price)||0)*r.qty,0),v={name:[s.firstName,s.lastName].filter(Boolean).join(" "),faculty:s.faculty,photo:s.photo};root.classList.remove("hidden");form.classList.add("hidden");root.innerHTML=`<div class="card card-body seller-hero"><div class="row row-start">${avatarMarkup(v,"seller-avatar")}<div><div class="eyebrow">Espace vendeur</div><h2 style="margin:4px 0;font-size:22px">${escapeHtml(v.name)}</h2><div class="muted">${escapeHtml(v.faculty||"")}</div><span class="badge badge-green" style="margin-top:8px">✓ Annonce validée</span></div></div><label class="file-button" style="margin-top:14px">Modifier ma photo de profil<input id="sellerProfileChange" type="file" accept="image/*"></label></div><div class="stat-grid"><div class="seller-stat"><strong>${requested}</strong><span>Produits demandés</span></div><div class="seller-stat"><strong>${pending}</strong><span>En attente</span></div><div class="seller-stat"><strong>${sold}</strong><span>Produits vendus</span></div><div class="seller-stat"><strong>${posted}</strong><span>Articles postés</span></div><div class="seller-stat"><strong>${posted?Math.round((sold/posted)*100):0}%</strong><span>Taux de vente</span></div><div class="seller-stat"><strong>${money(gain)}</strong><span>Gain total</span></div></div><button class="btn btn-blue" onclick="showSellerForm()">＋ Ajouter un autre produit à vendre</button><p class="field-help" style="margin-top:12px">Les messages restent enregistrés localement sur cet appareil tant qu’aucun backend n’est connecté.</p>`;document.getElementById("sellerProfileChange").addEventListener("change",handleProfilePhoto);}
   function showSellerForm(){document.getElementById("sellerDashboard").classList.add("hidden");document.getElementById("sellerFormCard").classList.remove("hidden");renderProfilePreview();}
   function swapDetailPhoto(el,id,index){const p=state.products.find(x=>x.id===id);if(!p)return;document.getElementById("detailMainImg").src=p.productPhotos[index];document.querySelectorAll("#detailContent .thumbs img").forEach(x=>x.classList.remove("selected"));el.classList.add("selected");}
   function buyProduct(id){startDiscussion(id);}
@@ -251,8 +251,27 @@
     p.status=["pending","approved","rejected"].includes(row.status)?row.status:"rejected";
     return p;
   }
+  let lastSign="";
+  // Réduire une photo avant l’envoi
+  function shrink(url){
+    return new Promise(done=>{
+      if(!String(url).startsWith("data:image/"))return done(url);
+      const img=new Image();
+      img.onload=()=>{
+        const k=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement("canvas");
+        c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+        const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+        const small=c.toDataURL("image/jpeg",0.72);done(small.length<url.length?small:url);
+      };
+      img.onerror=()=>done(url);img.src=url;
+    });
+  }
   async function syncProducts(){
     if(!db)return;
+    const {data:{session}}=await db.auth.getSession();
+    const light=await db.from("products").select("id,status,t:data->>title,p:data->>price,q:data->>qty,d:data->>desc,n:data->>phone").order("created_at",{ascending:false}).limit(30);
+    const sign=JSON.stringify([session?.user.id,light.data]);
+    if(!light.error&&sign===lastSign)return;
     const {data:rows,error}=await db.from("products").select("*").order("created_at",{ascending:false}).limit(30);
     if(error)return showToast("Annonces : "+error.message);
     const {data:priv}=await db.from("product_private").select("*");
@@ -261,6 +280,7 @@
       return safeProduct({...r.data,...(x?x.data:{})},r);
     });
     persist();renderHome();
+    if(!light.error)lastSign=sign;
     if(!$("view-admin").classList.contains("hidden"))renderAdmin();
   }
 
@@ -270,6 +290,9 @@
     submitProduct(e);
     const p=state.products[0];
     if(!p||p.id===before)return;
+    p.productPhotos=await Promise.all((p.productPhotos||[]).map(shrink));
+    p.verifyPhoto=await shrink(p.verifyPhoto);
+    persist();
     const {vendorPrivate:v,verifyPhoto,status,...pub}=p;
     pub.vendorPrivate={firstName:v.firstName,lastName:v.lastName,faculty:v.faculty};
     let {error}=await db.from("products").insert({id:p.id,data:pub});
@@ -984,6 +1007,70 @@
     const nav=document.querySelector(".bottom-nav");
     $("tab-discussions")?.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim()==="Discussion")n.textContent="Messages";});
     nav.insertAdjacentHTML("beforeend",`<button type="button" onclick="openMenu()"><span class="nav-icon">☰</span>Menu</button>`);
+  })();
+</script>
+<style>
+  :root[data-slow] #bg3d{display:none}
+  :root[data-slow] *{animation:none!important;transition:none!important}
+</style>
+<script>
+  // Mode connexion lente
+  function setSlow(on){document.documentElement.toggleAttribute("data-slow",on);try{localStorage.setItem("cm_lent",on?"oui":"non");}catch(e){}}
+  (()=>{
+    let saved=null;try{saved=localStorage.getItem("cm_lent");}catch(e){}
+    const c=navigator.connection;
+    document.documentElement.toggleAttribute("data-slow",saved?saved==="oui":!!(c&&(c.saveData||/2g/.test(c.effectiveType))));
+    const slowSettings=openSettings;
+    openSettings=function(){
+      slowSettings();
+      $("panel").insertAdjacentHTML("beforeend",`<details class="set"><summary>Connexion lente</summary><div><button type="button" class="btn btn-outline" onclick="setSlow(true)">Activer (sans animations)</button><button type="button" class="btn btn-outline" onclick="setSlow(false)">Désactiver</button></div></details>`);
+    };
+  })();
+</script>
+<style>
+  #sellForm .field{margin-bottom:22px}
+  #sellForm input,#sellForm select,#sellForm textarea{min-height:52px;font-size:16px}
+  #detailContent .card-body{line-height:1.6}
+</style>
+<script>
+  // Confiance, favoris et annonces du vendeur
+  const favs=()=>{try{return JSON.parse(localStorage.getItem("cm_favs"))||[];}catch(e){return [];}};
+  function toggleFav(id,b){
+    const f=favs(),on=!f.includes(id);
+    try{localStorage.setItem("cm_favs",JSON.stringify(on?[...f,id]:f.filter(x=>x!==id)));}catch(e){}
+    b.textContent=on?"♥ Dans mes favoris":"♡ Ajouter aux favoris";
+  }
+  function productRows(list){
+    return list.map(p=>`<button type="button" class="btn btn-outline" style="display:flex;gap:12px;align-items:center;width:100%;margin-bottom:12px;text-align:left" onclick="$('panel').remove();openDetail(${p.id})"><img loading="lazy" alt="" src="${escapeAttr(p.productPhotos?.[0]||"")}" style="width:64px;height:64px;border-radius:12px;object-fit:cover"><span>${escapeHtml(p.title)}<br>${money(p.price)}<br><small>${p.qty>0?"Disponible":"Indisponible"}</small></span></button>`).join("")||"<p>Aucun produit.</p>";
+  }
+  function openFavs(){panel("Mes favoris",productRows(state.products.filter(p=>favs().includes(p.id))));}
+  function openSeller(uid){panel("Annonces du vendeur",productRows(state.products.filter(p=>p.vendorId===uid&&p.status==="approved")));}
+  function openSafety(){
+    panel("Sécurité et confidentialité",`<div class="card card-body" style="line-height:1.7"><h3>Évitez les arnaques</h3><p>Vérifiez le produit avant de payer. Rencontrez-vous dans un lieu fréquenté du campus. Ne donnez jamais votre mot de passe.</p><h3>Vos données</h3><p>Visibles par les autres : votre nom, votre photo, votre faculté, vos annonces, vos avis et le numéro WhatsApp de vos annonces.</p><p>Visibles par l’Admin : vos informations de vérification, votre e-mail et vos messages de contact.</p><p>Vous pouvez supprimer votre compte dans Paramètres.</p><p>« Annonce validée » veut dire que l’Admin a accepté l’annonce. Ce n’est pas une garantie sur le vendeur ou le produit.</p></div>`);
+  }
+  async function deleteMe(){
+    if(!confirm("Supprimer définitivement votre compte, vos annonces et vos messages ?"))return;
+    const {error}=await db.rpc("delete_me");
+    if(error)return showToast("Erreur : "+error.message);
+    await db.auth.signOut({scope:"local"});showToast("Compte supprimé.");go("home");
+  }
+  (()=>{
+    const menu=openMenu;
+    openMenu=function(){
+      menu();
+      $("panel").insertAdjacentHTML("beforeend",`<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;text-align:left" onclick="openFavs()">❤️ Mes favoris</button><button type="button" class="btn btn-outline" style="width:100%;text-align:left" onclick="openSafety()">🛡️ Sécurité et confidentialité</button>`);
+    };
+    const settings=openSettings;
+    openSettings=function(){
+      settings();
+      if(me)$("panel").insertAdjacentHTML("beforeend",`<details class="set"><summary>Supprimer mon compte</summary><div><button type="button" class="btn btn-outline" onclick="deleteMe()">Supprimer définitivement</button></div></details>`);
+    };
+    const detail=openDetail;
+    openDetail=function(id){
+      detail(id);
+      const p=state.products.find(x=>x.id===id);if(!p)return;
+      $("detailContent").querySelector("article")?.insertAdjacentHTML("afterend",`<div class="card card-body" style="margin-top:14px"><p>⚠️ Vérifiez le produit avant de payer.</p><button type="button" class="btn btn-outline" onclick="toggleFav(${p.id},this)">${favs().includes(p.id)?"♥ Dans mes favoris":"♡ Ajouter aux favoris"}</button><button type="button" class="btn btn-outline" style="margin-top:10px" onclick="openSeller('${escapeAttr(p.vendorId||"")}')">Voir les annonces du vendeur</button></div>`);
+    };
   })();
 </script>
 
