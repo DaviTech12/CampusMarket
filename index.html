@@ -637,15 +637,17 @@
   openDetail=async function(id){
     reviewDetail(id);
     const p=state.products.find(x=>x.id===id);if(!p||!db||!p.vendorId)return;
-    const {data}=await db.from("reviews").select("reviewer,stars,comment").eq("seller",p.vendorId);
+    const {data}=await db.from("reviews").select("reviewer,stars,comment,created_at").eq("seller",p.vendorId);
     if(!data)return;
     let who={};
     if(me&&data.length){const r=await db.rpc("public_profiles",{ids:data.map(x=>x.reviewer)});(r.data||[]).forEach(x=>who[x.id]=x);}
-    const notes=data.filter(r=>r.stars),score=(15+notes.reduce((a,r)=>a+r.stars,0))/(5+notes.length);
-    const rows=data.map(r=>{const u=who[r.reviewer]||{},name=((u.first_name||"")+" "+(u.last_name||"")).trim()||"Utilisateur";
-      return `<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="display:flex;align-items:center;gap:10px"><span class="chat-avatar" style="background:var(--blue-soft)">${u.photo_url?`<img src="${escapeAttr(u.photo_url)}" alt="">`:escapeHtml(name[0])}</span><strong>${escapeHtml(name)}</strong></summary><p style="color:#fbbf24;margin:8px 0 0">${r.stars?"★".repeat(r.stars)+"☆".repeat(5-r.stars):""}</p><p>${escapeHtml(r.comment||"")}</p></details>`;}).join("");
+    const notes=data.filter(r=>r.stars),avg=notes.length?notes.reduce((a,r)=>a+r.stars,0)/notes.length:0;
+    const stars=(v,size)=>`<span style="position:relative;display:inline-block;font-size:${size}px;letter-spacing:2px;color:#64748b;white-space:nowrap">★★★★★<span style="position:absolute;left:0;top:0;overflow:hidden;width:${v*20}%;color:#fbbf24">★★★★★</span></span>`;
+    const summary=`<div style="display:flex;gap:16px;align-items:center;margin-bottom:14px"><div style="text-align:center"><div style="font-size:52px;line-height:1.1">${avg.toFixed(1).replace(".",",")}</div>${stars(avg,18)}<div>${notes.length} note(s)</div></div><div style="flex:1">${[5,4,3,2,1].map(n=>`<div style="display:flex;align-items:center;gap:8px">${n}<span style="flex:1;height:10px;border-radius:5px;background:var(--blue-soft);overflow:hidden"><span style="display:block;height:100%;background:#fbbf24;width:${notes.length?notes.filter(r=>r.stars===n).length*100/notes.length:0}%"></span></span></div>`).join("")}</div></div>`;
+    const rows=data.map(r=>{const u=who[r.reviewer]||{},name=((u.first_name||"")+" "+(u.last_name||"")).trim()||"Utilisateur",text=r.comment||"";
+      return `<div style="flex:0 0 85%;scroll-snap-align:start;border:1px solid var(--line);border-radius:20px;padding:14px"><div style="display:flex;align-items:center;gap:10px"><span class="chat-avatar" style="background:var(--blue-soft)">${u.photo_url?`<img src="${escapeAttr(u.photo_url)}" alt="">`:escapeHtml(name[0])}</span><strong>${escapeHtml(name)}</strong></div><p style="margin:10px 0">${r.stars?stars(r.stars,15)+" ":""}<small>${new Date(r.created_at).toLocaleDateString("fr-FR")}</small></p>${text.length>140?`<details><summary>${escapeHtml(text.slice(0,140))}… <b>Lire</b></summary><p>${escapeHtml(text)}</p></details>`:`<p style="overflow-wrap:anywhere">${escapeHtml(text)}</p>`}</div>`;}).join("");
     picked=0;$("reviewBox")?.remove();
-    $("detailContent").insertAdjacentHTML("beforeend",`<div id="reviewBox" class="card card-body" style="margin-top:14px"><h3>${notes.length?`⭐ ${score.toFixed(1)}/5 · ${notes.length} note(s)`:"Pas encore de note"}</h3>${me&&p.vendorId!==me?`<div style="display:flex;justify-content:space-between">${[1,2,3,4,5].map(n=>`<button type="button" class="star" aria-label="${n} étoile(s)" onclick="pick(${n})" style="border:0;background:none;color:#fbbf24;font-size:40px;padding:0 6px">☆</button>`).join("")}</div><button type="button" class="btn btn-blue" onclick="rate('${p.vendorId}',${id})">Noter</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="writeComment('${p.vendorId}',${id})">💬 Ajouter un commentaire</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="report('${p.vendorId}')">⚠️ Signaler ce vendeur</button>`:""}<h3>Avis des utilisateurs</h3>${rows||"<p>Aucun avis.</p>"}</div>`);
+    $("detailContent").insertAdjacentHTML("beforeend",`<div id="reviewBox" class="card card-body" style="margin-top:14px"><h3>Notes et avis</h3>${summary}${me&&p.vendorId!==me?`<div style="display:flex;justify-content:space-between">${[1,2,3,4,5].map(n=>`<button type="button" class="star" aria-label="${n} étoile(s)" onclick="pick(${n})" style="border:0;background:none;color:#fbbf24;font-size:40px;padding:0 6px">☆</button>`).join("")}</div><button type="button" class="btn btn-blue" onclick="rate('${p.vendorId}',${id})">Noter</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="writeComment('${p.vendorId}',${id})">💬 Ajouter un commentaire</button><button type="button" class="btn btn-outline" style="margin-top:8px" onclick="report('${p.vendorId}')">⚠️ Signaler ce vendeur</button>`:""}<h3>Avis des utilisateurs</h3><div style="display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;align-items:flex-start">${rows||"<p>Aucun avis.</p>"}</div></div>`);
   };
   function pick(n){picked=n;document.querySelectorAll(".star").forEach((b,i)=>b.textContent=i<n?"★":"☆");}
   async function saveReview(seller,id,values){
@@ -846,6 +848,59 @@
   if(db){db.auth.onAuthStateChange(()=>setTimeout(accountIcon,0));accountIcon();}
   const iconShowView=showView;
   showView=function(name){iconShowView(name);if(db)accountIcon();};
+</script>
+<style>
+  .set summary{list-style:none;cursor:pointer;padding:22px 6px;font-size:18px;font-weight:700;display:flex;gap:14px}
+  .set summary::-webkit-details-marker{display:none}
+  .set summary::before{content:"›";font-size:24px;line-height:1;color:var(--muted);transition:transform .2s}
+  .set[open] summary::before{transform:rotate(90deg)}
+  .set{border-bottom:1px solid var(--line)}
+  .set>div{padding:0 0 18px}
+  .set .btn{width:100%;margin-bottom:8px}
+</style>
+<script>
+  // Paramètres en liste à flèches
+  openSettings=function(){
+    const row=(title,body)=>`<details class="set"><summary>${title}</summary><div>${body}</div></details>`;
+    const password=me?row("Mot de passe",`<form onsubmit="changePassword(event)"><div class="field"><label for="newPass">Nouveau mot de passe</label><input id="newPass" type="password" minlength="6" required></div><button class="btn btn-blue">Changer</button></form>`):"";
+    const theme=row("Thème",`<button type="button" class="btn btn-outline" onclick="setTheme(false)">🌙 Sombre</button><button type="button" class="btn btn-outline" onclick="setTheme(true)">☀️ Clair</button>`);
+    const session=row("Compte",me?`<button type="button" class="btn btn-outline" onclick="db.auth.signOut().then(()=>go('account'))">Se déconnecter</button>`:`<button type="button" class="btn btn-blue" onclick="go('account')">Se connecter</button>`);
+    panel("Paramètres",password+theme+session);
+  };
+</script>
+<style>
+  #rText{display:block;width:100%!important;box-sizing:border-box;min-height:220px!important;font-size:18px;padding:14px;resize:none}
+  .card-stars{margin:8px 0 0;font-size:15px;color:#fbbf24;font-weight:700}
+  :root[data-light] .card-stars{color:#b45309}
+</style>
+<script>
+  // Étoiles sur les annonces de l'accueil
+  (()=>{
+    const list=$("productList");let marks={};
+    function paint(){
+      [...list.children].forEach(card=>{
+        const id=Number(card.outerHTML.match(/openDetail\((\d+)\)/)?.[1]);
+        const p=state.products.find(x=>x.id===id),row=card.querySelector(".card-body .row-start");
+        if(!p||!row)return;
+        const n=marks[p.vendorId],text=n?`★ ${(n[0]/n[1]).toFixed(1).replace(".",",")} (${n[1]})`:"☆ Pas encore noté";
+        let line=card.querySelector(".card-stars");
+        if(!line){line=document.createElement("div");line.className="card-stars";row.after(line);}
+        line.textContent=text;
+      });
+    }
+    async function loadMarks(){
+      if(!db)return;
+      const {data}=await db.from("reviews").select("seller,stars");
+      if(!data)return;
+      marks={};
+      data.filter(r=>r.stars).forEach(r=>{const m=marks[r.seller]||=[0,0];m[0]+=r.stars;m[1]++;});
+      paint();
+    }
+    new MutationObserver(paint).observe(list,{childList:true});
+    const starShowView=showView;
+    showView=function(name){starShowView(name);if(name==="home")loadMarks();};
+    paint();loadMarks();
+  })();
 </script>
 
 </body>
