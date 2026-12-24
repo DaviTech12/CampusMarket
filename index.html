@@ -328,5 +328,135 @@
   $("tab-admin").style.display="none";
   db?.auth.onAuthStateChange(()=>setTimeout(updateAdminTab,0));
 </script>
+<style>
+  .chat-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .chat-avatar img{width:100%;height:100%;object-fit:cover}
+  .wa{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#efeae2;color:#111}
+  .wa header{display:flex;align-items:center;gap:10px;padding:10px;background:#075e54;color:#fff}
+  .wa header button{background:none;border:0;color:#fff;font-size:24px}
+  .wa-list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+  .wa-msg{align-self:flex-start;max-width:80%;background:#fff;padding:8px 10px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .wa-msg.me{align-self:flex-end;background:#d9fdd3}
+  .wa-msg small{display:block;text-align:right;color:#667;font-size:11px}
+  .wa form{display:flex;gap:8px;padding:8px}
+  .wa form input{flex:1;min-width:0;border:0;border-radius:24px;padding:12px 16px;font-size:16px}
+  .wa form button{width:46px;height:46px;border:0;border-radius:50%;background:#00a884;color:#fff;font-size:20px}
+  .wa-row{display:flex;gap:12px;align-items:center;width:100%;padding:12px 4px;border:0;border-bottom:1px solid #e3e8f0;background:none;text-align:left;color:inherit}
+</style>
+<script>
+  // Messagerie en temps réel
+  let chats=[],people={},me=null,openChat=null;
+  const keyOf=c=>c.product_id+"|"+c.buyer;
+  const who=id=>{const p=people[id]||{},name=((p.first_name||"")+" "+(p.last_name||"")).trim()||"Utilisateur";
+    return {name,avatar:`<span class="chat-avatar" style="background:var(--blue-soft);color:var(--blue)">${p.photo_url?`<img src="${escapeAttr(p.photo_url)}" alt="">`:escapeHtml(name[0])}</span>`};};
+  const other=c=>c.buyer===me?c.seller:c.buyer;
+
+  async function loadChats(){
+    const {data:{session}}=await db.auth.getSession();
+    me=session?.user.id||null;
+    if(!me){chats=[];openChat=null;closeChat();return renderDiscussions();}
+    const {data,error}=await db.from("messages").select("*").order("id",{ascending:false}).limit(300);
+    if(error)return showToast("Messages : "+error.message);
+    const map={};
+    data.reverse().forEach(m=>{(map[keyOf(m)]||={product_id:m.product_id,buyer:m.buyer,seller:m.seller,list:[]}).list.push(m);});
+    chats=Object.values(map).sort((a,b)=>b.list.at(-1).id-a.list.at(-1).id);
+    await loadPeople(chats.map(other));
+    renderDiscussions();if(openChat)drawMessages();
+  }
+  async function loadPeople(ids){
+    if(!ids.length)return;
+    const {data}=await db.rpc("public_profiles",{ids});
+    (data||[]).forEach(p=>people[p.id]=p);
+  }
+  renderDiscussions=function(){
+    const root=$("discussionContent");
+    if(!me){root.innerHTML='<p>Connectez-vous pour voir vos messages.</p>';return;}
+    root.innerHTML="<h2>Discussions</h2>"+(chats.map((c,i)=>{const w=who(other(c));return `<button class="wa-row" onclick="showChat(${i})">${w.avatar}<span><strong>${escapeHtml(w.name)}</strong><br><small>${escapeHtml(c.list.at(-1).body.slice(0,40))}</small></span></button>`;}).join("")||"<p>Aucune discussion.</p>");
+  };
+  function showChat(i){drawChat(chats[i]);}
+  function closeChat(){$("chat")?.remove();openChat=null;}
+  function drawChat(c,draft=""){
+    closeChat();openChat=c;
+    const w=who(other(c)),box=document.createElement("div");
+    box.id="chat";box.className="wa";
+    box.innerHTML=`<header><button type="button" aria-label="Retour" onclick="closeChat()">←</button>${w.avatar}<strong>${escapeHtml(w.name)}</strong></header><div class="wa-list" id="chatList"></div><form onsubmit="sendChat(event)"><input id="chatText" placeholder="Message" maxlength="1000" autocomplete="off" aria-label="Message"><button aria-label="Envoyer">➤</button></form>`;
+    document.body.appendChild(box);$("chatText").value=draft;drawMessages();
+  }
+  function drawMessages(){
+    openChat=chats.find(c=>keyOf(c)===keyOf(openChat))||openChat;
+    const l=$("chatList");if(!l)return;
+    l.innerHTML=openChat.list.map(m=>`<div class="wa-msg ${m.sender===me?"me":""}">${escapeHtml(m.body)}<small>${new Date(m.created_at).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</small></div>`).join("");
+    l.scrollTop=l.scrollHeight;
+  }
+  async function sendChat(e){
+    e.preventDefault();
+    const input=$("chatText"),body=input.value.trim(),c=openChat;if(!body)return;
+    input.value="";
+    const {error}=await db.from("messages").insert({product_id:c.product_id,buyer:c.buyer,seller:c.seller,body});
+    if(error){input.value=body;return showToast("Envoi impossible : "+error.message);}
+    await loadChats();
+  }
+  async function contactSellerChat(id){
+    const p=state.products.find(x=>x.id===id);if(!p)return;
+    await loadChats();
+    if(!me){showToast("Connectez-vous pour écrire au vendeur.");return showView("account");}
+    if(p.vendorId===me)return showToast("C’est votre propre produit.");
+    const c=chats.find(x=>x.product_id===id&&x.buyer===me)||{product_id:id,buyer:me,seller:p.vendorId,list:[]};
+    await loadPeople([p.vendorId]);
+    drawChat(c,c.list.length?"":`Bonjour, « ${p.title} » est-il toujours disponible ?`);
+  }
+  startDiscussion=buyProduct=contactSellerChat;
+
+  const baseDetail=openDetail;
+  openDetail=function(id){
+    baseDetail(id);
+    const p=state.products.find(x=>x.id===id);
+    if(p&&p.vendorId===me){
+      $("buyQty")?.closest(".field").remove();
+      $("detailContent").querySelectorAll("button").forEach(b=>{if(/buyProduct|startDiscussion/.test(b.getAttribute("onclick")||""))b.remove();});
+    }
+  };
+
+  if(db){
+    let t1,t2;
+    db.channel("live")
+      .on("postgres_changes",{event:"*",schema:"public",table:"messages"},()=>{clearTimeout(t1);t1=setTimeout(loadChats,200);})
+      .on("postgres_changes",{event:"*",schema:"public",table:"products"},()=>{clearTimeout(t2);t2=setTimeout(syncProducts,1000);})
+      .subscribe();
+    db.auth.onAuthStateChange(()=>setTimeout(loadChats,0));
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadChats();syncProducts();}});
+  }
+</script>
+<script>
+  // Numéro WhatsApp guinéen du vendeur
+  const gnPhone=v=>{const d=String(v||"").replace(/[\s.\-()]/g,"").replace(/^(\+224|00224)/,"");return /^6\d{8}$/.test(d)?"+224"+d:null;};
+  document.querySelector('label[for="vPhone"]').textContent="Votre numéro WhatsApp (visible par les acheteurs)";
+  $("vPhone").placeholder="+224 6XX XX XX XX";
+
+  const baseSubmit=submitProduct;
+  submitProduct=function(e){
+    const phone=gnPhone($("vPhone").value);
+    if(!phone){e.preventDefault();return showToast("Entrez un numéro guinéen : +224 6XX XX XX XX");}
+    $("vPhone").value=phone;
+    const before=state.products[0]?.id;
+    baseSubmit(e);
+    const p=state.products[0];
+    if(p&&p.id!==before){p.phone=phone;persist();}
+  };
+
+  const phoneDetail=openDetail;
+  openDetail=function(id){
+    phoneDetail(id);
+    const p=state.products.find(x=>x.id===id),link=$("detailContent").querySelector(".call-admin");
+    if(!p||!link)return;
+    const phone=gnPhone(p.phone);
+    if(phone&&p.vendorId!==me){
+      const text=encodeURIComponent(`Bonjour, je suis intéressé par ce produit « ${p.title} » que j’ai vu sur CampusMarket. Comment pourrais-je me le procurer ?`);
+      link.insertAdjacentHTML("beforebegin",`<a class="btn call-admin" style="margin-top:9px;text-decoration:none" href="tel:${phone}">☎ Appeler le vendeur</a><a class="btn" style="margin-top:9px;text-decoration:none;background:#25d366;color:#073b1d" href="https://wa.me/${phone.slice(1)}?text=${text}" target="_blank" rel="noopener">Écrire sur WhatsApp</a>`);
+    }
+    link.remove();
+  };
+</script>
+
 </body>
 </html>
