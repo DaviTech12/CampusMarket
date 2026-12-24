@@ -235,6 +235,22 @@
 </script>
 <script>
   // Étape 2 : annonces partagées via Supabase
+  // Sécurité : neutraliser les données écrites par d’autres utilisateurs
+  function clean(v){
+    if(typeof v==="string")return v.replace(/</g,"‹").replace(/>/g,"›").replace(/"/g,"”").replace(/'/g,"’").replace(/`/g,"’");
+    if(Array.isArray(v))return v.map(clean);
+    if(v&&typeof v==="object")return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,clean(x)]));
+    return v;
+  }
+  function safeProduct(data,row){
+    const p=clean(data);
+    ["price","qty","stockMax","firstPrice"].forEach(k=>{if(k in p)p[k]=Number(p[k])||0;});
+    if(!Array.isArray(p.productPhotos))p.productPhotos=[];
+    p.productPhotos=p.productPhotos.filter(u=>typeof u==="string"&&/^(data:image\/|https:\/\/)/.test(u));
+    p.id=Number(row.id);p.vendorId=row.owner;
+    p.status=["pending","approved","rejected"].includes(row.status)?row.status:"rejected";
+    return p;
+  }
   async function syncProducts(){
     if(!db)return;
     const {data:rows,error}=await db.from("products").select("*").order("created_at",{ascending:false}).limit(30);
@@ -242,7 +258,7 @@
     const {data:priv}=await db.from("product_private").select("*");
     state.products=rows.map(r=>{
       const x=(priv||[]).find(p=>p.product_id===r.id);
-      return {...r.data,...(x?x.data:{}),id:r.id,status:r.status};
+      return safeProduct({...r.data,...(x?x.data:{})},r);
     });
     persist();renderHome();
     if(!$("view-admin").classList.contains("hidden"))renderAdmin();
@@ -473,7 +489,7 @@
 <script>
   // Messages non lus
   const seenKey=c=>"cm_lu_"+me+"_"+keyOf(c);
-  const unread=c=>{let n=0;try{n=Number(localStorage.getItem(seenKey(c)))||0;}catch(e){}return c.list.filter(m=>m.sender!==me&&m.id>n).length;};
+  const unread=c=>{let n=0;try{n=Number(localStorage.getItem(seenKey(c)))||0;}catch(e){}c.list.forEach(m=>{if(m.sender===me&&m.id>n)n=m.id;});return c.list.filter(m=>m.sender!==me&&m.id>n).length;};
   const listChats=renderDiscussions;
   renderDiscussions=function(){
     listChats();
@@ -667,6 +683,19 @@
     showToast(!error?"Signalement envoyé.":error.code==="23505"?"Vous l’avez déjà signalé.":"Écrivez d’abord au vendeur, puis expliquez la raison.");
   }
 
+  // Boîte de réception des messages de contact
+  let inbox=[];
+  const readMails=()=>{try{return JSON.parse(localStorage.getItem("cm_mails"))||[];}catch(e){return [];}};
+  function inboxHTML(list){
+    inbox=list;const read=readMails(),fresh=list.filter(c=>!read.includes(c.id)).length;
+    return `<h3>📥 Boîte de réception${fresh?` <span class="count">${fresh}</span>`:""}</h3><div class="card" style="margin-bottom:14px;overflow:hidden">${list.map((c,i)=>{const n=read.includes(c.id)?400:800;return `<button type="button" onclick="openMail(${i},this)" style="display:flex;gap:12px;align-items:center;width:100%;padding:14px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;text-align:left;font:inherit"><span class="chat-avatar" style="background:#fbbf24;color:#0b1430;font-weight:800">${escapeHtml((c.name.trim()[0]||"?").toUpperCase())}</span><span style="flex:1;min-width:0;font-weight:${n}"><span style="display:flex;justify-content:space-between;gap:8px"><span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${escapeHtml(c.name)}</span><small>${new Date(c.created_at).toLocaleDateString("fr-FR",{day:"2-digit",month:"short"})}</small></span><small style="display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted)">${escapeHtml(c.message)}</small></span></button>`;}).join("")||'<p style="padding:14px">Aucun message.</p>'}</div>`;
+  }
+  function openMail(i,row){
+    const c=inbox[i],read=readMails();
+    if(!read.includes(c.id)){try{localStorage.setItem("cm_mails",JSON.stringify([...read,c.id]));}catch(e){}}
+    row.children[1].style.fontWeight=400;
+    panel("Message",`<div class="card card-body" style="overflow-wrap:anywhere"><h3>${escapeHtml(c.name)}</h3><p style="color:var(--muted)">${escapeHtml(c.email)}<br>${new Date(c.created_at).toLocaleString("fr-FR")}</p><hr><p style="white-space:pre-wrap;line-height:1.6">${escapeHtml(c.message)}</p><a class="btn btn-blue" style="text-decoration:none" href="mailto:${escapeAttr(encodeURIComponent(c.email).replace("%40","@"))}?subject=${encodeURIComponent("Réponse de CampusMarket")}">↩ Répondre</a></div>`);
+  }
   async function renderDashboard(){
     if(!$("dash"))$("view-admin").insertAdjacentHTML("afterbegin",'<div id="dash"></div>');
     const {data:d,error}=await db.rpc("admin_dashboard");
@@ -676,7 +705,7 @@
     $("dash").innerHTML=`<h2 class="bar-title">Tableau de bord</h2><div class="stat-grid">${Object.entries(stats).map(([k,v])=>`<div class="seller-stat"><strong>${v}</strong><span>${k}</span></div>`).join("")}</div>
       <h3>Utilisateurs</h3>${users.map(u=>`<div class="card card-body" style="margin-bottom:10px;overflow-wrap:anywhere${u.reports>=3?";border:2px solid #ef4444":""}"><strong>${escapeHtml(u.name||"Sans nom")}</strong><br>${escapeHtml(u.email)}<br>${u.products} produit(s) · ${u.reports} signalement(s)${u.reports>=3?"<br><strong>🚨 Compte à examiner</strong>":""}${u.reasons?`<br><small>Motifs : ${escapeHtml(u.reasons)}</small>`:""}${u.reviews?`<br><small>Avis : ${escapeHtml(u.reviews)}</small>`:""}<br>${u.id===me?"":small("Supprimer le compte",`removeUser('${u.id}')`)}</div>`).join("")}
       <h3>Produits</h3>${state.products.map(p=>`<div class="card card-body" style="margin-bottom:10px">${escapeHtml(p.title)} · ${money(p.price)}<div>${small("Modifier",`adminEdit(${p.id})`)}${small("Retirer",`moderate(${p.id},'rejected')`)}${small("Supprimer",`removeProduct(${p.id})`)}</div></div>`).join("")}
-      <h3>Messages de contact</h3>${contacts.map(c=>`<div class="card card-body" style="margin-bottom:10px;overflow-wrap:anywhere"><strong>${escapeHtml(c.name)}</strong> · ${escapeHtml(c.email)}<p>${escapeHtml(c.message)}</p></div>`).join("")||"<p>Aucun message.</p>"}`;
+      ${inboxHTML(contacts)}`;
   }
   async function done(error){
     if(error)return showToast("Erreur : "+error.message);
@@ -900,6 +929,61 @@
     const starShowView=showView;
     showView=function(name){starShowView(name);if(name==="home")loadMarks();};
     paint();loadMarks();
+  })();
+</script>
+<style>
+  .actions,#view-home .eyebrow,header>button[aria-label="Menu"]{display:none!important}
+  header{padding-right:16px!important}
+  .welcome{margin:0 0 10px;text-align:left}.welcome h2{font-size:21px}.welcome p{display:none}
+  .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 24px}
+  .cats button{min-width:0;padding:14px 2px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);font:inherit;font-size:12px;box-shadow:0 4px 0 #0005}
+  .cats button[aria-pressed="true"]{border-color:#fbbf24;background:var(--blue-soft)}
+  .cats i{display:block;font-style:normal;font-size:28px;margin-bottom:6px}
+  #productList{gap:14px}
+  .product-card .main-photo{height:170px;width:100%;object-fit:cover;background:#fff}
+  .product-card .card-body{padding:14px}
+  .product-card h3{font-size:17px!important;line-height:1.3!important;margin:0 0 8px!important}
+  .product-card .price{font-size:18px;font-weight:800}
+  .product-card .badge-blue,.product-card .vendor-public,.product-card .muted{display:none}
+  .product-card .badge-green{background:none;padding:0;color:var(--muted);font-weight:500}
+  .product-card .card-body{display:flex;flex-direction:column}
+  .product-card .row-start{order:3;margin-top:8px}.product-card .card-stars{order:4}
+  .bottom-nav{display:flex}.bottom-nav button{flex:1;min-width:0;padding-left:0;padding-right:0}
+</style>
+<script>
+  // Accueil épuré, catégories et menu en bas
+  (()=>{
+    const CATS=[["Livres","📖"],["Informatique","💻"],["Vêtements","👕"],["Autres","📦"]];
+    const list=$("productList");let chosen=null;
+    const all=document.createElement("div");all.className="cats";
+    all.innerHTML=CATS.map(([n,i])=>`<button type="button" aria-pressed="false" data-cat="${n}"><i>${i}</i>${n}</button>`).join("");
+    document.querySelector("#view-home .bar-title").before(all);
+    function filter(){
+      [...list.children].forEach(card=>{
+        const id=Number(card.outerHTML.match(/openDetail\((\d+)\)/)?.[1]),p=state.products.find(x=>x.id===id);
+        card.style.display=!chosen||!p||(p.category||"Autres")===chosen?"":"none";
+      });
+    }
+    all.onclick=e=>{
+      const b=e.target.closest("button");if(!b)return;
+      chosen=chosen===b.dataset.cat?null:b.dataset.cat;
+      all.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.cat===chosen));
+      filter();
+    };
+    new MutationObserver(filter).observe(list,{childList:true});
+
+    $("pTitle").closest(".field").insertAdjacentHTML("beforebegin",`<div class="field"><label for="pCat">Catégorie</label><select id="pCat" required><option value="">Choisir…</option>${CATS.map(([n])=>`<option>${n}</option>`).join("")}</select></div>`);
+    const catSubmit=submitProduct;
+    submitProduct=function(e){
+      const category=$("pCat").value,before=state.products[0]?.id;
+      catSubmit(e);
+      const p=state.products[0];
+      if(p&&p.id!==before){p.category=category;persist();}
+    };
+
+    const nav=document.querySelector(".bottom-nav");
+    $("tab-discussions")?.childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.trim()==="Discussion")n.textContent="Messages";});
+    nav.insertAdjacentHTML("beforeend",`<button type="button" onclick="openMenu()"><span class="nav-icon">☰</span>Menu</button>`);
   })();
 </script>
 
