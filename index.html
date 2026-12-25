@@ -1058,8 +1058,7 @@
     const menu=openMenu;
     openMenu=function(){
       menu();
-      const n=favs().length;
-      $("panel").insertAdjacentHTML("beforeend",`<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;text-align:left" onclick="openFavs()">❤️ Mes favoris${n?` (${n})`:""}</button><button type="button" class="btn btn-outline" style="width:100%;text-align:left" onclick="openSafety()">🛡️ Sécurité et confidentialité</button>`);
+      $("panel").insertAdjacentHTML("beforeend",`<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;text-align:left" onclick="openFavs()">❤️ Mes favoris</button><button type="button" class="btn btn-outline" style="width:100%;text-align:left" onclick="openSafety()">🛡️ Sécurité et confidentialité</button>`);
     };
     const settings=openSettings;
     openSettings=function(){
@@ -1070,215 +1069,53 @@
     openDetail=function(id){
       detail(id);
       const p=state.products.find(x=>x.id===id);if(!p)return;
-      $("detailContent").querySelector("article")?.insertAdjacentHTML("afterend",`<div class="card card-body" style="margin-top:14px"><p>⚠️ Vérifiez le produit avant de payer.</p><button type="button" class="btn btn-outline" onclick="toggleFav(${p.id},this)">${favs().includes(p.id)?"♥ Dans mes favoris":"♡ Ajouter aux favoris"}</button><button type="button" class="btn btn-outline" style="margin-top:10px" onclick="openSeller('${escapeAttr(p.vendorId||"")}')">Voir les annonces du vendeur</button><button type="button" class="btn btn-outline" style="margin-top:10px" onclick="shareProduct(${p.id})">📤 Partager cette annonce</button></div>`);
+      $("detailContent").querySelector("article")?.insertAdjacentHTML("afterend",`<div class="card card-body" style="margin-top:14px"><p>⚠️ Vérifiez le produit avant de payer.</p><button type="button" class="btn btn-outline" onclick="toggleFav(${p.id},this)">${favs().includes(p.id)?"♥ Dans mes favoris":"♡ Ajouter aux favoris"}</button><button type="button" class="btn btn-outline" style="margin-top:10px" onclick="openSeller('${escapeAttr(p.vendorId||"")}')">Voir les annonces du vendeur</button></div>`);
     };
   })();
 </script>
-
-<style>
-  #netStatus{position:fixed;top:0;left:0;right:0;z-index:200;text-align:center;font-size:12px;font-weight:800;padding:6px 10px;transform:translateY(-100%);transition:transform .25s ease;pointer-events:none}
-  #netStatus.show{transform:translateY(0)}
-  #netStatus.offline{background:#c43d4b;color:#fff}
-  #netStatus.online{background:#0c8f6b;color:#fff}
-  #netStatus.syncing{background:#2563eb;color:#fff}
-  .badge-new{background:#fbbf24;color:#0b1430;font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;margin-right:6px}
-  #refreshBtn{width:44px;height:44px;border:0;border-radius:12px;background:var(--blue-soft);color:var(--ink);font-size:20px;display:flex;align-items:center;justify-content:center;flex:0 0 44px}
-  #refreshBtn.spin svg{animation:spin .7s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .confirm-modal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px}
-  .confirm-modal .card{width:min(100%,400px);padding:20px}
-  @media(min-width:600px){.confirm-modal{align-items:center}}
-</style>
 <script>
-  // === Améliorations ajoutées ===
-  // 1. Indicateur réseau + synchronisation
-  // 2. Bouton Actualiser
-  // 3. Badge « Nouveau »
-  // 4. Partage d'annonce
-  // 5. Compteur de favoris (menu)
-  // 6. Confirmation visuelle légère
-
-  (function(){
-    // --- Indicateur réseau ---
-    const bar=document.createElement("div");
-    bar.id="netStatus";
-    bar.setAttribute("role","status");
-    document.body.appendChild(bar);
-    let hideTimer=null;
-    function showNet(msg,cls,ms=2200){
-      bar.textContent=msg;
-      bar.className="show "+cls;
-      clearTimeout(hideTimer);
-      if(ms)hideTimer=setTimeout(()=>bar.classList.remove("show"),ms);
-    }
-    window.addEventListener("offline",()=>showNet("Hors ligne — les données restent sur cet appareil","offline",0));
-    window.addEventListener("online",()=>{
-      showNet("De retour en ligne","online",1800);
-      if(typeof syncProducts==="function")syncProducts();
-    });
-    if(!navigator.onLine)showNet("Hors ligne — les données restent sur cet appareil","offline",0);
-
-    // --- Bouton Actualiser ---
-    const searchRow=document.querySelector("#view-home .search-wrap")?.parentElement;
-    if(searchRow && !$("refreshBtn")){
-      const btn=document.createElement("button");
-      btn.id="refreshBtn";
-      btn.type="button";
-      btn.setAttribute("aria-label","Actualiser les annonces");
-      btn.innerHTML=`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg>`;
-      btn.onclick=async()=>{
-        if(btn.classList.contains("spin"))return;
-        btn.classList.add("spin");
-        showNet("Actualisation…","syncing",0);
-        try{
-          if(typeof syncProducts==="function")await syncProducts();
-          else if(typeof renderHome==="function")renderHome();
-          showNet("Annonces à jour","online",1600);
-        }catch(e){
-          showNet("Impossible d’actualiser","offline",2200);
-        }
-        btn.classList.remove("spin");
+  // Vente en 3 étapes, notifications et mode hors ligne
+  (()=>{
+    const form=$("sellForm"),parts=[...form.children].filter(x=>!x.matches('input[type="hidden"]'));
+    if(parts.length>=3){
+      const size=Math.ceil(parts.length/3),groups=[0,1,2].map(n=>parts.slice(n*size,(n+1)*size));
+      let step=0;
+      const title=document.createElement("h3"),nav=document.createElement("div");
+      nav.style.cssText="display:flex;gap:10px;margin-top:18px";
+      nav.innerHTML='<button type="button" class="btn btn-outline" style="flex:1">← Précédent</button><button type="button" class="btn btn-blue" style="flex:1">Suivant →</button>';
+      const [prev,next]=nav.children;
+      form.prepend(title);form.appendChild(nav);
+      const show=n=>{
+        step=n;title.textContent=`Étape ${n+1} sur 3`;
+        groups.forEach((g,i)=>g.forEach(el=>el.style.display=i===n?"":"none"));
+        prev.style.display=n?"":"none";next.style.display=n<2?"":"none";
       };
-      searchRow.appendChild(btn);
+      const valid=()=>groups[step].every(el=>[...(el.matches("input,select,textarea")?[el]:el.querySelectorAll("input,select,textarea"))].every(f=>f.type==="file"||f.reportValidity()));
+      prev.onclick=()=>show(step-1);
+      next.onclick=()=>{if(valid()){show(step+1);form.scrollIntoView();}};
+      form.addEventListener("keydown",e=>{if(e.key==="Enter"&&step<2&&e.target.tagName==="INPUT"){e.preventDefault();next.click();}});
+      const stepForm=showSellerForm;
+      showSellerForm=function(...a){stepForm(...a);show(0);};
+      show(0);
     }
 
-    // --- Badge Nouveau sur les cartes ---
-    function isNew(p){
-      const t=p.createdAt||p.created_at||(typeof p.id==="number"&&p.id>1e12?p.id:null);
-      if(!t)return false;
-      const age=Date.now()-(typeof t==="number"?t:new Date(t).getTime());
-      return age>=0 && age<48*60*60*1000; // 48 h
+    if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+    async function askNotifications(){
+      if(!("Notification" in window))return showToast("Notifications non disponibles sur ce navigateur.");
+      showToast(await Notification.requestPermission()==="granted"?"Notifications activées.":"Notifications refusées.");
     }
-    const list=$("productList");
-    if(list){
-      const paintNew=()=>{
-        [...list.children].forEach(card=>{
-          const m=card.outerHTML.match(/openDetail\((\d+)\)/);
-          const p=state.products.find(x=>x.id===Number(m?.[1]));
-          if(!p||!isNew(p))return;
-          if(card.querySelector(".badge-new"))return;
-          const row=card.querySelector(".row-start")||card.querySelector(".card-body");
-          if(row)row.insertAdjacentHTML("afterbegin",`<span class="badge-new">Nouveau</span>`);
-        });
-      };
-      new MutationObserver(paintNew).observe(list,{childList:true});
-      paintNew();
-    }
-
-    // --- Partage d'annonce ---
-    window.shareProduct=async function(id){
-      const p=state.products.find(x=>x.id===id);
-      if(!p)return;
-      const text=`${p.title} — ${money(p.price)} sur CampusMarket`;
-      const url=location.href.split("#")[0]+"#p="+id;
-      try{
-        if(navigator.share){
-          await navigator.share({title:p.title,text,url});
-          return;
-        }
-      }catch(e){if(e.name==="AbortError")return;}
-      try{
-        await navigator.clipboard.writeText(text+"\n"+url);
-        showToast("Lien copié dans le presse-papiers.");
-      }catch(e){
-        showToast("Impossible de partager pour le moment.");
-      }
+    const notifSettings=openSettings;
+    openSettings=function(){
+      notifSettings();
+      $("panel").insertAdjacentHTML("beforeend",'<details class="set"><summary>Notifications</summary><div><button type="button" class="btn btn-outline" id="notifOn">Activer pour les messages</button></div></details>');
+      $("notifOn").onclick=askNotifications;
     };
-
-    // Ouvrir directement une annonce via #p=ID
-    if(location.hash.startsWith("#p=")){
-      const id=Number(location.hash.slice(3));
-      if(id)setTimeout(()=>{if(typeof openDetail==="function")openDetail(id);},400);
-    }
-
-    // --- Feedback pendant syncProducts ---
-    if(typeof syncProducts==="function"){
-      const orig=syncProducts;
-      syncProducts=async function(){
-        if(navigator.onLine)showNet("Synchronisation…","syncing",0);
-        try{await orig();}finally{
-          if(navigator.onLine)bar.classList.remove("show");
-        }
-      };
-    }
-
-    // --- Confirmation visuelle simple ---
-    window.niceConfirm=function(message){
-      return new Promise(resolve=>{
-        const box=document.createElement("div");
-        box.className="confirm-modal";
-        box.innerHTML=`<div class="card"><p style="margin:0 0 16px;font-size:15px;line-height:1.45">${escapeHtml(message)}</p><div class="row"><button type="button" class="btn btn-outline" style="flex:1" data-v="0">Annuler</button><button type="button" class="btn btn-blue" style="flex:1" data-v="1">Confirmer</button></div></div>`;
-        box.onclick=e=>{
-          const v=e.target.getAttribute("data-v");
-          if(v===null&&e.target!==box)return;
-          box.remove();
-          resolve(v==="1");
-        };
-        document.body.appendChild(box);
-      });
-    };
-
-    // Remplacer confirm() sur les actions critiques
-    if(typeof deleteMe==="function"){
-      window.deleteMe=async function(){
-        if(!(await niceConfirm("Supprimer définitivement votre compte, vos annonces et vos messages ?")))return;
-        const {error}=await db.rpc("delete_me");
-        if(error)return showToast("Erreur : "+error.message);
-        await db.auth.signOut({scope:"local"});showToast("Compte supprimé.");go("home");
-      };
-    }
-    if(typeof markSold==="function"){
-      window.markSold=async function(id){
-        if(!(await niceConfirm("Confirmer la vente d’un exemplaire ?")))return;
-        const {error}=await db.rpc("mark_sold",{p_id:id});
-        if(error)return showToast("Erreur : "+error.message);
-        showToast("Vente enregistrée.");
-        await syncProducts();
-      };
-    }
-  })();
-</script>
-
-<style>
-  /* Menu en haut, à droite du logo */
-  header{
-    position:relative;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
-    padding-right:16px!important;
-  }
-  header .brand{flex:1;min-width:0}
-  header>button[aria-label="Menu"]{
-    display:flex!important;
-    align-items:center;
-    justify-content:center;
-    position:static!important;
-    transform:none!important;
-    top:auto!important;
-    right:auto!important;
-    flex:0 0 46px;
-    width:46px;
-    height:46px;
-    border:0;
-    border-radius:14px;
-    background:#fbbf24;
-    color:#0b1430;
-    font-size:24px;
-    cursor:pointer;
-  }
-</style>
-<script>
-  // Menu uniquement en haut (retirer le doublon en bas)
-  (function(){
-    const nav=document.querySelector(".bottom-nav");
-    if(!nav)return;
-    [...nav.querySelectorAll("button")].forEach(b=>{
-      if(b.getAttribute("onclick")==="openMenu()" || (b.textContent||"").includes("Menu")){
-        b.remove();
-      }
-    });
+    db?.channel("alerts").on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},async({new:m})=>{
+      if(m.sender===me||!document.hidden||window.Notification?.permission!=="granted")return;
+      const reg=await navigator.serviceWorker.ready;
+      reg.showNotification("CampusMarket : nouveau message",{body:m.body.slice(0,80),tag:"message"});
+    }).subscribe();
+    addEventListener("offline",()=>showToast("Hors ligne : dernières annonces enregistrées."));
   })();
 </script>
 
