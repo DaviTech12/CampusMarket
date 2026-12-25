@@ -149,7 +149,10 @@
     if(await loadAccount()){
       const {data:{session}}=await db.auth.getSession();
       const depuis=new Date(session.user.created_at).toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
-      root.innerHTML=`<div class="pf-banner"></div><div class="pf-avatar">${circle(account.photo,"○")}</div><h2 class="pf-name">${escapeHtml(account.firstName)} ${escapeHtml(account.lastName)}</h2><p class="muted">${escapeHtml(account.email)}</p><label class="file-button pf-edit">✎ Modifier ma photo<input type="file" accept="image/*" onchange="openCrop(this)"></label><div class="pf-card"><b>Membre depuis</b><br><span class="muted">${depuis}</span></div><button class="btn btn-outline" style="margin-top:12px" onclick="logout()">Se déconnecter</button>`;
+      const mine=state.products.filter(p=>p.vendorId===account.id);
+      const statut=mine.some(p=>p.status==="approved")?"Vendeur vérifié":mine.some(p=>p.status==="pending")?"En attente de validation":"Pas encore vendeur";
+      const rows=(list,vide)=>list.map(p=>`<button type="button" class="menu-row pf-item" onclick="openDetail(${p.id})"><img alt="" src="${escapeAttr(p.productPhotos?.[0]||"")}"><span>${escapeHtml(p.title)}<br><small class="muted">${money(p.price)}</small></span></button>`).join("")||`<p class="muted">${vide}</p>`;
+      root.innerHTML=`<div class="pf-banner"></div><div class="pf-avatar">${circle(account.photo,"○")}</div><h2 class="pf-name">${escapeHtml(account.firstName)} ${escapeHtml(account.lastName)}</h2><p class="muted">${escapeHtml(account.email)}</p><label class="file-button pf-edit">✎ Modifier ma photo<input type="file" accept="image/*" onchange="openCrop(this)"></label><div class="pf-tabs">${["Principal","Mes annonces","Favoris"].map((t,i)=>`<button type="button" class="${i?"":"on"}" onclick="pfTab(${i})">${t}</button>`).join("")}</div><div class="pf-pane"><div class="pf-card"><b>Statut vendeur</b><br><span class="muted">${statut}</span></div><div class="pf-card"><b>Inscrit le</b><br><span class="muted">${depuis}</span></div></div><div class="pf-pane hidden">${rows(mine,"Aucune annonce pour le moment.")}</div><div class="pf-pane hidden">${rows(state.products.filter(p=>favs().includes(p.id)),"Aucun favori pour le moment.")}</div><button class="btn btn-outline" style="margin-top:12px" onclick="logout()">Se déconnecter</button>`;
       return;
     }
     const signup=authMode==="signup";
@@ -159,6 +162,10 @@
       ${signup?field("aConfirm","Confirmer le mot de passe","password",'minlength="6"'):""}
       <button class="btn btn-blue" type="submit">${signup?"Créer le compte":"Se connecter"}</button></form>
       <p style="text-align:center;margin-top:16px">${signup?"Déjà un compte ?":"Pas encore de compte ?"} <a href="#" onclick="setAuthMode('${signup?"login":"signup"}');return false">${signup?"Se connecter":"S’inscrire"}</a></p>`;
+  }
+  function pfTab(n){
+    document.querySelectorAll(".pf-tabs button").forEach((b,i)=>b.classList.toggle("on",i===n));
+    document.querySelectorAll(".pf-pane").forEach((d,i)=>d.classList.toggle("hidden",i!==n));
   }
   function setAuthMode(mode){authMode=mode;renderAccount();}
 
@@ -642,7 +649,7 @@
   }
   function go(view){$("panel")?.remove();showView(view);}
   function openMenu(){
-    const item=(t,a)=>`<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;text-align:left" onclick="${a}">${t}</button>`;
+    const item=(t,a)=>`<button type="button" class="menu-row" onclick="${a}">${t}</button>`;
     panel("Menu",item("👤 Profil","go('account')")+item("🏠 Accueil","go('home')")+item("🏷️ Vendre","go('sell')")+item("⚙️ Paramètres","openSettings()")+item("❓ Foire aux questions","openFaq()")+item("✉️ Contact","openContact()"));
   }
   function openSettings(){
@@ -1060,7 +1067,7 @@
     const menu=openMenu;
     openMenu=function(){
       menu();
-      $("panel").insertAdjacentHTML("beforeend",`<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;text-align:left" onclick="openFavs()">❤️ Mes favoris</button><button type="button" class="btn btn-outline" style="width:100%;text-align:left" onclick="openSafety()">🛡️ Sécurité et confidentialité</button>`);
+      $("panel").insertAdjacentHTML("beforeend",`<button type="button" class="menu-row" onclick="openSafety()">🛡️ Sécurité et confidentialité</button>`);
     };
     const settings=openSettings;
     openSettings=function(){
@@ -1127,6 +1134,11 @@ header{background:#173b67!important}
 .card,.seller-stat,.seller-hero,.discussion-item,.vendor-summary,.modal-card{background:var(--card)!important;border-color:var(--line)!important;border-radius:14px!important;box-shadow:none!important}
 .search-bar,.field input,.field textarea,.field select,.file-button,.btn-outline{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
 .btn-primary,.btn-blue{background:var(--blue)!important;color:#fff!important}
+.menu-row{display:flex;align-items:center;gap:12px;width:100%;padding:16px 4px;background:none!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;color:var(--ink)!important;text-align:left;font-weight:600}
+.pf-tabs{display:flex;margin-top:16px;border-bottom:1px solid var(--line)}
+.pf-tabs button{flex:1;padding:12px 4px;background:none;border:0;border-bottom:3px solid transparent;box-shadow:none;color:var(--muted)}
+.pf-tabs button.on{color:var(--ink);border-bottom-color:var(--blue)}
+.pf-item img{width:52px;height:52px;object-fit:cover;border-radius:10px}
 .pf-banner{height:100px;margin:-16px -16px 0;background:#173b67}
 .pf-avatar{width:110px;margin-top:-52px;border:5px solid var(--card);border-radius:50%;box-sizing:content-box}
 .pf-avatar>div{margin:0!important}
