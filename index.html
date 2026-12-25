@@ -24,7 +24,7 @@
       <div class="hero"><div class="eyebrow">Marché de proximité</div><h2>Trouver un article sur le campus.</h2><div class="search-wrap"><span aria-hidden="true">⌕</span><label class="sr-only" for="searchInput">Rechercher un produit</label><input id="searchInput" class="search-bar" type="search" placeholder="Calculatrice, câble, livre…" /></div></div>
       <div id="productList" class="grid"></div>
     </section>
-    <section id="view-detail" class="hidden"><button class="btn btn-outline btn-inline" type="button" onclick="showView('home')">← Retour aux annonces</button><div id="detailContent" style="margin-top:12px"></div></section>
+    <section id="view-detail" class="hidden"><button class="btn btn-outline btn-inline" type="button" onclick="history.back()">← Retour</button><div id="detailContent" style="margin-top:12px"></div></section>
     <section id="view-sell" class="hidden"><div id="sellerDashboard" class="hidden"></div><div id="sellerFormCard" class="card card-body"><div class="eyebrow">Espace vendeur</div><h2 style="margin:6px 0 5px;font-size:23px">Mettre un produit en vente</h2><p class="muted" style="line-height:1.5;margin-top:0">L’identité du vendeur reste privée. L’annonce apparaît sur l’accueil seulement après validation Admin.</p><div id="draftNotice" class="notice notice-info">Votre brouillon est enregistré automatiquement sur cet appareil.</div><form id="sellForm">
       <div class="private-box" style="border-color:#8cb0e4;background:#f5f9ff;margin-bottom:15px"><strong style="font-size:13px;color:var(--navy)">Photo de profil vendeur certifié</strong><p class="field-help">Ajoutez votre photo réelle avant votre première annonce. Elle pourra être modifiée depuis votre espace vendeur.</p><label class="file-button"><span>＋ Ajouter ma photo de profil</span><input id="sellerProfileInput" type="file" accept="image/*" /></label><div id="sellerProfilePreview"></div></div><div class="field"><label for="pTitle">Nom du produit</label><input id="pTitle" required placeholder="Ex. Calculatrice Casio fx-991EX" /></div><div class="form-grid"><div class="field"><label for="pPrice">Prix (GNF)</label><input id="pPrice" required type="number" min="1" placeholder="150000" /></div><div class="field"><label for="pQty">Quantité</label><input id="pQty" required type="number" min="1" value="1" /></div></div><div class="field"><label for="pDesc">Description</label><textarea id="pDesc" required placeholder="État, défauts éventuels, modèle exact…"></textarea></div>
       <div class="section-title">Photos publiques</div><div class="field"><label class="file-button">＋ Importer plusieurs photos de l’objet<input id="productPhotosInput" type="file" accept="image/*" multiple /></label><div id="productPreviewThumbs" class="thumbs"></div><p id="productPhotosCount" class="field-help">0 photo sélectionnée.</p></div>
@@ -147,7 +147,13 @@
     const root=$("accountContent");
     if(!db){root.innerHTML="<p>Connexion au serveur impossible. Vérifiez Internet puis rechargez la page.</p>";return;}
     if(await loadAccount()){
-      root.innerHTML=`${circle(account.photo,"○")}<h2 style="text-align:center">${escapeHtml(account.firstName)} ${escapeHtml(account.lastName)}</h2><p style="text-align:center">${escapeHtml(account.email)}</p><label class="file-button">Changer ma photo<input type="file" accept="image/*" onchange="openCrop(this)"></label><button class="btn btn-outline" style="margin-top:10px" onclick="logout()">Se déconnecter</button>`;
+      const {data:{session}}=await db.auth.getSession();
+      const depuis=new Date(session.user.created_at).toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+      const mine=state.products.filter(p=>p.vendorId===account.id);
+      const statut=mine.some(p=>p.status==="approved")?"Vendeur vérifié":mine.some(p=>p.status==="pending")?"En attente de validation":"Pas encore vendeur";
+      const rows=(list,vide)=>list.map(p=>`<button type="button" class="menu-row pf-item" onclick="openDetail(${p.id})"><img alt="" src="${escapeAttr(p.productPhotos?.[0]||"")}"><span>${escapeHtml(p.title)}<br><small class="muted">${money(p.price)}</small></span></button>`).join("")||`<p class="muted">${vide}</p>`;
+      root.innerHTML=`<div class="pf-banner"></div><div class="pf-avatar">${circle(account.photo,"○")}</div><h2 class="pf-name">${escapeHtml(account.firstName)} ${escapeHtml(account.lastName)}</h2><p class="muted">${escapeHtml(account.email)}</p><label class="file-button pf-edit">✎ Modifier ma photo<input type="file" accept="image/*" onchange="openCrop(this)"></label><div class="pf-tabs">${["Principal","Mes annonces","Favoris"].map((t,i)=>`<button type="button" class="${i?"":"on"}" onclick="pfTab(${i})">${t}</button>`).join("")}</div><div class="pf-pane"><div class="pf-card"><b>Statut vendeur</b><br><span class="muted">${statut}</span></div><div class="pf-card"><b>Inscrit le</b><br><span class="muted">${depuis}</span></div></div><div class="pf-pane hidden">${rows(mine,"Aucune annonce pour le moment.")}</div><div class="pf-pane hidden">${rows(state.products.filter(p=>favs().includes(p.id)),"Aucun favori pour le moment.")}</div><button class="btn btn-outline" style="margin-top:12px" onclick="logout()">Se déconnecter</button>`;
+      pfTab(pfCurrent,true);
       return;
     }
     const signup=authMode==="signup";
@@ -157,6 +163,14 @@
       ${signup?field("aConfirm","Confirmer le mot de passe","password",'minlength="6"'):""}
       <button class="btn btn-blue" type="submit">${signup?"Créer le compte":"Se connecter"}</button></form>
       <p style="text-align:center;margin-top:16px">${signup?"Déjà un compte ?":"Pas encore de compte ?"} <a href="#" onclick="setAuthMode('${signup?"login":"signup"}');return false">${signup?"Se connecter":"S’inscrire"}</a></p>`;
+  }
+  let pfCurrent=0;
+  function pfTab(n,retour){
+    const avant=pfCurrent;
+    if(!retour&&n!==avant)window.remember?.(()=>{if(!document.querySelector(".pf-tabs")?.offsetParent)return false;pfTab(avant,true);return true;});
+    pfCurrent=n;
+    document.querySelectorAll(".pf-tabs button").forEach((b,i)=>b.classList.toggle("on",i===n));
+    document.querySelectorAll(".pf-pane").forEach((d,i)=>d.classList.toggle("hidden",i!==n));
   }
   function setAuthMode(mode){authMode=mode;renderAccount();}
 
@@ -639,11 +653,11 @@
   const CONTACT_EMAIL="daoudaidemudia32@gmail.com";
   function panel(title,html){
     $("panel")?.remove();
-    document.body.insertAdjacentHTML("beforeend",`<div id="panel" style="position:fixed;inset:0;z-index:70;background:var(--paper);overflow-y:auto;padding:16px"><button type="button" class="btn btn-outline btn-inline" onclick="$('panel').remove()">← Retour</button><h2 class="bar-title" style="margin-top:16px">${title}</h2>${html}</div>`);
+    document.body.insertAdjacentHTML("beforeend",`<div id="panel" style="position:fixed;inset:0;z-index:70;background:var(--paper);overflow-y:auto;padding:16px"><button type="button" class="btn btn-outline btn-inline" onclick="history.back()">← Retour</button><h2 class="bar-title" style="margin-top:16px">${title}</h2>${html}</div>`);
   }
   function go(view){$("panel")?.remove();showView(view);}
   function openMenu(){
-    const item=(t,a)=>`<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;text-align:left" onclick="${a}">${t}</button>`;
+    const item=(t,a)=>`<button type="button" class="menu-row" onclick="${a}">${t}</button>`;
     panel("Menu",item("👤 Profil","go('account')")+item("🏠 Accueil","go('home')")+item("🏷️ Vendre","go('sell')")+item("⚙️ Paramètres","openSettings()")+item("❓ Foire aux questions","openFaq()")+item("✉️ Contact","openContact()"));
   }
   function openSettings(){
@@ -812,18 +826,28 @@
     const remember=window.remember=undo=>{stack.push(undo);history.pushState({n:stack.length},"");};
     const navView=showView;
     showView=function(name){
-      const next={v:name,id:name==="detail"?nextId:null},prev=cur;
-      if(!restoring&&(next.v!==prev.v||next.id!==prev.id))remember(()=>{
+      const next={v:name,id:name==="detail"?nextId:null},prev=cur,menu=restoring?null:$("panel");
+      menu?.remove();
+      if(!restoring&&(menu||next.v!==prev.v||next.id!==prev.id))remember(()=>{
         restoring=true;
         if(prev.v==="detail"){openDetail(prev.id);}else showView(prev.v);
-        restoring=false;return true;
+        restoring=false;
+        if(menu)document.body.appendChild(menu);
+        return true;
       });
       cur=next;navView(name);
+    };
+    const makePanel=panel;
+    panel=function(title,html){
+      const prev=$("panel");
+      makePanel(title,html);
+      const el=$("panel");
+      remember(()=>{if(!el.isConnected)return false;el.remove();if(prev)document.body.appendChild(prev);return true;});
     };
     const navDetail=openDetail;
     openDetail=function(id){nextId=id;return navDetail(id);};
 
-    const layers=["panel","chat","editBox","viewer"];let open=new Set();
+    const layers=["chat","editBox","viewer"];let open=new Set();
     new MutationObserver(()=>{
       const now=new Set(layers.filter(id=>$(id)));
       now.forEach(id=>{if(!open.has(id))remember(()=>{const el=$(id);if(!el)return false;if(id==="chat")closeChat();else el.remove();open.delete(id);return true;});});
@@ -1044,7 +1068,7 @@
     b.textContent=on?"♥ Dans mes favoris":"♡ Ajouter aux favoris";
   }
   function productRows(list){
-    return list.map(p=>`<button type="button" class="btn btn-outline" style="display:flex;gap:12px;align-items:center;width:100%;margin-bottom:12px;text-align:left" onclick="$('panel').remove();openDetail(${p.id})"><img loading="lazy" alt="" src="${escapeAttr(p.productPhotos?.[0]||"")}" style="width:64px;height:64px;border-radius:12px;object-fit:cover"><span>${escapeHtml(p.title)}<br>${money(p.price)}<br><small>${p.qty>0?"Disponible":"Indisponible"}</small></span></button>`).join("")||"<p>Aucun produit.</p>";
+    return list.map(p=>`<button type="button" class="btn btn-outline" style="display:flex;gap:12px;align-items:center;width:100%;margin-bottom:12px;text-align:left" onclick="openDetail(${p.id})"><img loading="lazy" alt="" src="${escapeAttr(p.productPhotos?.[0]||"")}" style="width:64px;height:64px;border-radius:12px;object-fit:cover"><span>${escapeHtml(p.title)}<br>${money(p.price)}<br><small>${p.qty>0?"Disponible":"Indisponible"}</small></span></button>`).join("")||"<p>Aucun produit.</p>";
   }
   function openFavs(){panel("Mes favoris",productRows(state.products.filter(p=>favs().includes(p.id))));}
   function openSeller(uid){panel("Annonces du vendeur",productRows(state.products.filter(p=>p.vendorId===uid&&p.status==="approved")));}
@@ -1061,7 +1085,7 @@
     const menu=openMenu;
     openMenu=function(){
       menu();
-      $("panel").insertAdjacentHTML("beforeend",`<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;text-align:left" onclick="openFavs()">❤️ Mes favoris</button><button type="button" class="btn btn-outline" style="width:100%;text-align:left" onclick="openSafety()">🛡️ Sécurité et confidentialité</button>`);
+      $("panel").insertAdjacentHTML("beforeend",`<button type="button" class="menu-row" onclick="openSafety()">🛡️ Sécurité et confidentialité</button>`);
     };
     const settings=openSettings;
     openSettings=function(){
@@ -1122,5 +1146,30 @@
   })();
 </script>
 
+<style id="theme-compte">
+:root:not([data-light]),:root:not([data-light]) body{--ink:#f3f6fb;--navy:#8bb8ff;--navy-2:#173b67;--blue:#3b7ddd;--blue-soft:#21385c;--paper:#0f1724;--card:#1a2537;--line:#2b3a53;--muted:#9aa8bd;--shadow:none}
+header{background:#173b67!important}
+.card,.seller-stat,.seller-hero,.discussion-item,.vendor-summary,.modal-card{background:var(--card)!important;border-color:var(--line)!important;border-radius:14px!important;box-shadow:none!important}
+.search-bar,.field input,.field textarea,.field select,.file-button,.btn-outline{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.btn-primary,.btn-blue{background:var(--blue)!important;color:#fff!important}
+.menu-row{display:flex;align-items:center;gap:12px;width:100%;padding:16px 4px;background:none!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;color:var(--ink)!important;text-align:left;font-weight:600}
+.pf-tabs{display:flex;margin-top:16px;border-bottom:1px solid var(--line)}
+.pf-tabs button{flex:1;padding:12px 4px;background:none;border:0;border-bottom:3px solid transparent;box-shadow:none;color:var(--muted)}
+.pf-tabs button.on{color:var(--ink);border-bottom-color:var(--blue)}
+.pf-item img{width:52px;height:52px;object-fit:cover;border-radius:10px}
+header,header::after{border-color:var(--line)!important}
+header::after{background:var(--line)!important}
+.bar-title,.bar-title::before{border-color:var(--blue)!important}
+.bar-title::before{background:var(--blue)!important}
+.bottom-nav{background:var(--card)!important;border-top:1px solid var(--line)!important;box-shadow:none!important}
+.bottom-nav button{background:transparent!important;color:var(--muted)!important;box-shadow:none!important}
+.bottom-nav button.active,.bottom-nav button[aria-current]{background:var(--blue-soft)!important;color:#8bb8ff!important}
+.pf-banner{height:100px;margin:-16px -16px 0;background:#173b67}
+.pf-avatar{width:110px;margin-top:-52px;border:5px solid var(--card);border-radius:50%;box-sizing:content-box}
+.pf-avatar>div{margin:0!important}
+.pf-name{margin:10px 0 0}
+.pf-edit{background:var(--blue)!important;color:#fff!important;border:0!important}
+.pf-card{margin-top:12px;padding:14px;border-radius:14px;background:var(--paper)}
+</style>
 </body>
 </html>
