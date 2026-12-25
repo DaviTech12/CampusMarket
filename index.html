@@ -1071,7 +1071,7 @@
     const detail=openDetail;
     openDetail=function(id){
       detail(id);
-      const p=state.products.find(x=>x.id===id);if(!p)return;
+      const p=state.products.find(x=>x.id===id);if(!p||p.vendorId===me)return;
       $("detailContent").querySelector("article")?.insertAdjacentHTML("afterend",`<div class="card card-body" style="margin-top:14px"><p>⚠️ Vérifiez le produit avant de payer.</p><button type="button" class="btn btn-outline" onclick="toggleFav(${p.id},this)">${favs().includes(p.id)?"♥ Dans mes favoris":"♡ Ajouter aux favoris"}</button><button type="button" class="btn btn-outline" style="margin-top:10px" onclick="openSeller('${escapeAttr(p.vendorId||"")}')">Voir les annonces du vendeur</button></div>`);
     };
   })();
