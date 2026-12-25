@@ -147,7 +147,9 @@
     const root=$("accountContent");
     if(!db){root.innerHTML="<p>Connexion au serveur impossible. Vérifiez Internet puis rechargez la page.</p>";return;}
     if(await loadAccount()){
-      root.innerHTML=`${circle(account.photo,"○")}<h2 style="text-align:center">${escapeHtml(account.firstName)} ${escapeHtml(account.lastName)}</h2><p style="text-align:center">${escapeHtml(account.email)}</p><label class="file-button">Changer ma photo<input type="file" accept="image/*" onchange="openCrop(this)"></label><button class="btn btn-outline" style="margin-top:10px" onclick="logout()">Se déconnecter</button>`;
+      const {data:{session}}=await db.auth.getSession();
+      const depuis=new Date(session.user.created_at).toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+      root.innerHTML=`<div class="pf-banner"></div><div class="pf-avatar">${circle(account.photo,"○")}</div><h2 class="pf-name">${escapeHtml(account.firstName)} ${escapeHtml(account.lastName)}</h2><p class="muted">${escapeHtml(account.email)}</p><label class="file-button pf-edit">✎ Modifier ma photo<input type="file" accept="image/*" onchange="openCrop(this)"></label><div class="pf-card"><b>Membre depuis</b><br><span class="muted">${depuis}</span></div><button class="btn btn-outline" style="margin-top:12px" onclick="logout()">Se déconnecter</button>`;
       return;
     }
     const signup=authMode==="signup";
@@ -1119,5 +1121,18 @@
   })();
 </script>
 
+<style id="theme-compte">
+:root:not([data-light]),:root:not([data-light]) body{--ink:#f3f6fb;--navy:#8bb8ff;--navy-2:#173b67;--blue:#3b7ddd;--blue-soft:#21385c;--paper:#0f1724;--card:#1a2537;--line:#2b3a53;--muted:#9aa8bd;--shadow:none}
+header{background:#173b67!important}
+.card,.seller-stat,.seller-hero,.discussion-item,.vendor-summary,.modal-card{background:var(--card)!important;border-color:var(--line)!important;border-radius:14px!important;box-shadow:none!important}
+.search-bar,.field input,.field textarea,.field select,.file-button,.btn-outline{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.btn-primary,.btn-blue{background:var(--blue)!important;color:#fff!important}
+.pf-banner{height:100px;margin:-16px -16px 0;background:#173b67}
+.pf-avatar{width:110px;margin-top:-52px;border:5px solid var(--card);border-radius:50%;box-sizing:content-box}
+.pf-avatar>div{margin:0!important}
+.pf-name{margin:10px 0 0}
+.pf-edit{background:var(--blue)!important;color:#fff!important;border:0!important}
+.pf-card{margin-top:12px;padding:14px;border-radius:14px;background:var(--paper)}
+</style>
 </body>
 </html>
