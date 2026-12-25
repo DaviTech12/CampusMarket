@@ -275,9 +275,11 @@
     const {data:rows,error}=await db.from("products").select("*").order("created_at",{ascending:false}).limit(30);
     if(error)return showToast("Annonces : "+error.message);
     const {data:priv}=await db.from("product_private").select("*");
+    const {data:tel}=await db.from("product_phones").select("*");
     state.products=rows.map(r=>{
       const x=(priv||[]).find(p=>p.product_id===r.id);
-      return safeProduct({...r.data,...(x?x.data:{})},r);
+      const t=(tel||[]).find(n=>n.product_id===r.id);
+      return safeProduct({...r.data,...(x?x.data:{}),phone:session&&t?t.phone:""},r);
     });
     persist();renderHome();
     if(!light.error)lastSign=sign;
@@ -493,6 +495,7 @@
       const text=encodeURIComponent(`Bonjour, je suis intéressé par ce produit « ${p.title} » que j’ai vu sur CampusMarket. Comment pourrais-je me le procurer ?`);
       link.insertAdjacentHTML("beforebegin",`<a class="btn call-admin" style="margin-top:9px;text-decoration:none" href="tel:${phone}">☎ Appeler le vendeur</a><a class="btn" style="margin-top:9px;text-decoration:none;background:#25d366;color:#073b1d" href="https://wa.me/${phone.slice(1)}?text=${text}" target="_blank" rel="noopener">Écrire sur WhatsApp</a>`);
     }
+    if(!me)link.insertAdjacentHTML("beforebegin",`<button type="button" class="btn btn-outline" style="margin-top:9px" onclick="showView('account')">Se connecter pour voir le numéro</button>`);
     link.remove();
   };
 </script>
