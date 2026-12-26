@@ -29,7 +29,7 @@
       <div class="private-box" style="border-color:#8cb0e4;background:#f5f9ff;margin-bottom:15px"><strong style="font-size:13px;color:var(--navy)">Photo de profil vendeur certifié</strong><p class="field-help">Ajoutez votre photo réelle avant votre première annonce. Elle pourra être modifiée depuis votre espace vendeur.</p><label class="file-button"><span>＋ Ajouter ma photo de profil</span><input id="sellerProfileInput" type="file" accept="image/*" /></label><div id="sellerProfilePreview"></div></div><div class="field"><label for="pTitle">Nom du produit</label><input id="pTitle" required placeholder="Ex. Calculatrice Casio fx-991EX" /></div><div class="form-grid"><div class="field"><label for="pPrice">Prix (GNF)</label><input id="pPrice" required type="number" min="1" placeholder="150000" /></div><div class="field"><label for="pQty">Quantité</label><input id="pQty" required type="number" min="1" value="1" /></div></div><div class="field"><label for="pDesc">Description</label><textarea id="pDesc" required placeholder="État, défauts éventuels, modèle exact…"></textarea></div>
       <div class="section-title">Photos publiques</div><div class="field"><label class="file-button">＋ Importer plusieurs photos de l’objet<input id="productPhotosInput" type="file" accept="image/*" multiple /></label><div id="productPreviewThumbs" class="thumbs"></div><p id="productPhotosCount" class="field-help">0 photo sélectionnée.</p></div>
       <div class="private-box"><strong style="font-size:13px;color:var(--amber)">Photo de vérification privée</strong><p class="field-help">Objet + feuille portant la date du jour et votre nom. Cette photo ne sera jamais affichée aux acheteurs.</p><label class="file-button"><span>＋ Importer la preuve privée</span><input id="verifyPhotoInput" type="file" accept="image/*" /></label><div id="verifyPreviewBox"></div></div>
-      <div class="section-title">Coordonnées privées du vendeur</div><div class="form-grid"><div class="field"><label for="vLastName">Nom</label><input id="vLastName" required /></div><div class="field"><label for="vFirstName">Prénom</label><input id="vFirstName" required /></div><div class="field"><label for="vFaculty">Faculté</label><select id="vFaculty" required></select></div><div class="field"><label for="vDepartment">Département</label><select id="vDepartment" required></select></div><div class="field span-2"><label for="vProgram">Programme</label><select id="vProgram" required></select></div><div class="field"><label for="vLevel">Niveau</label><select id="vLevel" required><option value="">Choisir</option><option>L1</option><option>L2</option><option>L3</option><option>Master 1</option><option>Master 2</option><option>Doctorat</option></select></div><div class="field"><label for="vPhone">Téléphone</label><input id="vPhone" required type="tel" placeholder="+224…" /></div><div class="field span-2"><label for="vEmail">E-mail</label><input id="vEmail" required type="email" placeholder="etudiant@universite.edu" /></div></div><button class="btn btn-blue" type="submit">Envoyer pour validation Admin</button>
+      <div class="section-title">Coordonnées privées du vendeur</div><div class="form-grid"><div class="field"><label for="vLastName">Nom</label><input id="vLastName" required /></div><div class="field"><label for="vFirstName">Prénom</label><input id="vFirstName" required /></div><div class="field"><label for="vFaculty">Faculté</label><select id="vFaculty" required></select></div><div class="field"><label for="vDepartment">Département</label><select id="vDepartment" required></select></div><div class="field span-2"><label for="vProgram">Programme</label><select id="vProgram" required></select></div><div class="field"><label for="vLevel">Niveau</label><select id="vLevel" required><option value="">Choisir</option><option>L1</option><option>L2</option><option>L3</option></select></div><div class="field"><label for="vPhone">Téléphone</label><input id="vPhone" required type="tel" placeholder="+224…" /></div><div class="field span-2"><label for="vEmail">E-mail</label><input id="vEmail" required type="email" placeholder="etudiant@universite.edu" /></div></div><button class="btn btn-blue" type="submit">Envoyer pour validation Admin</button>
     </form></div></section>
     <section id="view-discussions" class="hidden"><div id="discussionContent"></div></section>
     <section id="view-account" class="hidden"><div class="card card-body" id="accountContent"></div></section>
@@ -41,19 +41,16 @@
   <div id="toast" class="toast" role="status"></div>
 <script>
   // BLOC À REMPLACER PAR LES DONNÉES OFFICIELLES DE L’UNIVERSITÉ.
-  const UNIVERSITY_CATALOG = {
-    "Faculté des Sciences (provisoire)": {"Mathématiques & Informatique":["Licence Réseaux & Cybersécurité","Licence Génie Logiciel"],"Physique & Chimie":["Physique Appliquée","Chimie Industrielle"]},
-    "Faculté des Sciences Économiques (provisoire)": {"Économie":["Économie Appliquée","Finance & Banque"],"Gestion":["Management de Projet","Comptabilité"]}
-  };
+  const UNIVERSITY_CATALOG = {"Faculté des Sciences et Techniques": {"Mathématiques": ["Licence fondamentale en Mathématiques", "Licence professionnelle en Modélisation mathématique et simulation numérique", "Licence professionnelle en Intelligence artificielle et analyse prédictive"], "Informatique": ["Licence professionnelle en Informatique – Réseaux et cybersécurité", "Licence professionnelle en Informatique – Développement d'applications", "Licence professionnelle en Intelligence artificielle et systèmes embarqués", "Licence professionnelle en Transformation numérique des organisations"], "Biologie": ["Licence professionnelle en Biologie médicale", "Licence professionnelle en Biologie moléculaire et biotechnologie", "Licence professionnelle en Microbiologie et immunologie"], "Sciences pour l'Ingénieur": ["Licence professionnelle en Énergies renouvelables", "Licence fondamentale en Électronique et Énergétique", "Licence en Énergie photovoltaïque"], "Chimie-Environnement": ["Licence fondamentale Sciences de l'Environnement et Climat", "Licence professionnelle Chimie de l'Environnement"]}, "Faculté des Sciences Administratives et de Gestion": {"Économie": ["Licence fondamentale en Sciences économiques"], "Économie statistique": ["Licence professionnelle en Économie statistique appliquée"], "Gestion": ["Licence fondamentale en Sciences de gestion", "Licence professionnelle en Banque, finance et assurance", "Licence professionnelle en Management de projets et innovation"], "Économie sociale et solidaire": ["Licence fondamentale en Économie sociale et solidaire"], "Administration publique": ["Licence en Administration publique"], "Droit minier, énergie et environnement": ["Licence fondamentale en Droit minier, énergie et environnement"]}, "Faculté des Lettres et Sciences Humaines": {"Sociologie": ["Licence fondamentale en Sociologie", "Licence fondamentale en Développement local et gestion de projet"], "Anthropologie et dynamiques des sociétés": ["Licence fondamentale en Anthropologie et dynamiques des sociétés"], "Langue anglaise": ["Licence fondamentale en Business Administration", "Licence en Langue anglaise – Traduction, interprétation et localisation", "Licence professionnelle en Enseignement de la langue anglaise"], "Langue et civilisation arabes": ["Licence en Langue arabe – enseignement de la langue arabe", "Licence en Civilisation arabe et transaction commerciale", "Licence fondamentale en Traduction arabe, interprétariat et médiation culturelle"], "Lettres modernes": ["Licence fondamentale en Littérature", "Licence fondamentale en Littérature, Société et Communication", "Licence en Lettres modernes"], "Sciences du langage": ["Licence fondamentale en Sciences du langage"]}};
   // À REMPLACER PAR LE NUMÉRO OFFICIEL DE L’ADMIN AVANT LE TEST PUBLIC.
   const ADMIN_CONTACT = {name:"Admin CampusMarket",phone:"+224 000 00 00 00"};
   const STORAGE_KEY = "campusmarket_state_v3";
   const DRAFT_KEY = "campusmarket_sell_draft_v1";
-  const SELL_FIELD_IDS = ["pTitle","pPrice","pQty","pDesc","vLastName","vFirstName","vFaculty","vDepartment","vProgram","vLevel","vPhone","vEmail"];
+  const SELL_FIELD_IDS = ["pTitle","pPrice","pQty","pDesc","vLastName","vFirstName","vFaculty","vDepartment","vProgram","vLevel","vEmail"];
   const placeholderImg = label => "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='800' height='500'><rect width='100%' height='100%' fill='#dfeaf7'/><circle cx='50%' cy='42%' r='60' fill='#b8cde5'/><text x='50%' y='72%' dominant-baseline='middle' text-anchor='middle' fill='#173b67' font-family='sans-serif' font-size='26' font-weight='bold'>${label}</text></svg>`);
   const seedProducts = [
-    {id:1,title:"Calculatrice Casio fx-991EX",price:150000,qty:1,desc:"Très bon état, utilisée un semestre. Toutes les touches fonctionnent parfaitement.",alias:"Vendeur vérifié #102",vendorPrivate:{lastName:"Diallo",firstName:"Mamadou",faculty:"Faculté des Sciences (provisoire)",department:"Mathématiques & Informatique",program:"Licence Réseaux & Cybersécurité",level:"L2",phone:"+224 620 00 00 01",email:"mamadou.diallo@exemple.edu"},status:"approved",productPhotos:[placeholderImg("Casio 1/5"),placeholderImg("Casio 2/5"),placeholderImg("Casio 3/5"),placeholderImg("Casio 4/5"),placeholderImg("Casio 5/5")],verifyPhoto:placeholderImg("Preuve privée")},
-    {id:2,title:"Câble RJ45 Cat6 — 5 mètres",price:45000,qty:0,desc:"Câble réseau neuf, idéal pour les TP réseau.",alias:"Vendeur vérifié #108",vendorPrivate:{lastName:"Bah",firstName:"Aïssatou",faculty:"Faculté des Sciences (provisoire)",department:"Mathématiques & Informatique",program:"Licence Génie Logiciel",level:"L3",phone:"+224 622 00 00 02",email:"aissatou.bah@exemple.edu"},status:"approved",productPhotos:[placeholderImg("RJ45 1/3"),placeholderImg("RJ45 2/3"),placeholderImg("RJ45 3/3")],verifyPhoto:placeholderImg("Preuve privée")}];
+    {id:1,title:"Calculatrice Casio fx-991EX",price:150000,qty:1,desc:"Très bon état, utilisée un semestre. Toutes les touches fonctionnent parfaitement.",alias:"Vendeur vérifié #102",vendorPrivate:{lastName:"Diallo",firstName:"Mamadou",faculty:"Faculté des Sciences et Techniques",department:"Mathématiques & Informatique",program:"Licence Réseaux & Cybersécurité",level:"L2",phone:"+224 620 00 00 01",email:"mamadou.diallo@exemple.edu"},status:"approved",productPhotos:[placeholderImg("Casio 1/5"),placeholderImg("Casio 2/5"),placeholderImg("Casio 3/5"),placeholderImg("Casio 4/5"),placeholderImg("Casio 5/5")],verifyPhoto:placeholderImg("Preuve privée")},
+    {id:2,title:"Câble RJ45 Cat6 — 5 mètres",price:45000,qty:0,desc:"Câble réseau neuf, idéal pour les TP réseau.",alias:"Vendeur vérifié #108",vendorPrivate:{lastName:"Bah",firstName:"Aïssatou",faculty:"Faculté des Sciences et Techniques",department:"Mathématiques & Informatique",program:"Licence Génie Logiciel",level:"L3",phone:"+224 622 00 00 02",email:"aissatou.bah@exemple.edu"},status:"approved",productPhotos:[placeholderImg("RJ45 1/3"),placeholderImg("RJ45 2/3"),placeholderImg("RJ45 3/3")],verifyPhoto:placeholderImg("Preuve privée")}];
   let state = loadState(); let draftProductPhotos=[]; let draftVerifyPhoto=null; let draftProfilePhoto=null; let currentAdminUnlocked=false; let currentDiscussionProductId=null; let currentRole='buyer'; let draftMessage='';
   function loadState(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const parsed=JSON.parse(raw);return {...parsed,products:Array.isArray(parsed.products)?parsed.products:seedProducts,reservations:Array.isArray(parsed.reservations)?parsed.reservations:[],discussions:Array.isArray(parsed.discussions)?parsed.discussions:[],sellerProfile:parsed.sellerProfile||null};}}catch(e){console.warn("CampusMarket storage",e)}return {products:seedProducts,reservations:[],discussions:[],sellerProfile:null,adminHash:null};}
   function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({products:state.products,reservations:state.reservations,discussions:state.discussions,sellerProfile:state.sellerProfile,adminHash:state.adminHash}));return true;}catch(e){showToast("Stockage local saturé : réduisez la taille des photos.");return false;}}
@@ -91,10 +88,10 @@
     const now=Date.now();if(now-lastTap<320&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<40){zoomTo(scale>1?1:2.5,fromCenter(e.clientX,e.clientY));lastTap=0;}else{lastTap=now;tapX=e.clientX;tapY=e.clientY;}}
   lbStage.addEventListener("pointerup",liftFinger);lbStage.addEventListener("pointercancel",liftFinger);document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeLightbox();closeAdminGate();}});
   function showView(name){if(name==="admin"&&!currentAdminUnlocked){openAdminGate();return;}["home","detail","sell","discussions","account","admin"].forEach(v=>document.getElementById("view-"+v).classList.toggle("hidden",v!==name));["home","sell","discussions","account","admin"].forEach(v=>document.getElementById("tab-"+v).classList.toggle("active",v===name));if(name==="home")renderHome();if(name==="sell"){renderDraftPreviews();renderProfilePreview();renderSellerWorkspace();}if(name==="discussions")renderDiscussions();if(name==="account")renderAccount();if(name==="admin")renderAdmin();window.scrollTo({top:0,behavior:"smooth"});}
-  function publicVendor(p){const v=p.vendorPrivate||{};return {name:[v.firstName,v.lastName].filter(Boolean).join(" ")||"Vendeur vérifié",faculty:v.faculty||"Faculté non renseignée",photo:p.vendorProfilePhoto||null};}
+  function publicVendor(p){const v=p.vendorPrivate||{};return {name:[v.firstName,v.lastName].filter(Boolean).join(" ")||"Vendeur vérifié",faculty:"",photo:p.vendorProfilePhoto||null};}
   function avatarMarkup(v,className="mini-avatar"){return v.photo?`<div class="${className}"><img src="${v.photo}" alt="Photo de ${escapeAttr(v.name)}"></div>`:`<div class="${className}">${escapeHtml((v.name||"V").slice(0,1).toUpperCase())}</div>`;}
   function renderHome(){const q=document.getElementById("searchInput").value.trim().toLowerCase(),list=document.getElementById("productList"),items=state.products.filter(p=>p.status==="approved"&&p.title.toLowerCase().includes(q));if(!items.length){list.innerHTML='<div class="empty">Aucune annonce ne correspond à votre recherche.</div>';return;}list.innerHTML=items.map(p=>{const photos=p.productPhotos?.length?p.productPhotos:[placeholderImg(p.title)],sold=p.qty<=0,v=publicVendor(p);return `<article class="card product-card" onclick="openDetail(${p.id})"><img loading="lazy" decoding="async" class="main-photo" src="${photos[0]}" alt="${escapeAttr(p.title)}"><div class="card-body"><div class="row row-start"><span class="badge badge-blue">▧ ${photos.length}</span>${sold?`<span class="badge badge-red">${p.stockMax>1?"Rupture de stock":"Déjà acheté"}</span>`:'<span class="badge badge-green">✓ Validée</span>'}</div><h3 style="margin:9px 0 4px;font-size:14px;line-height:1.2">${escapeHtml(p.title)}</h3><div class="row"><span class="price">${money(p.price)}</span><span class="muted">${sold?"Épuisé":"Stock : "+p.qty}</span></div><div class="vendor-public">${avatarMarkup(v)}<span><strong>${escapeHtml(v.name)}</strong>${escapeHtml(v.faculty)}</span></div></div></article>`;}).join("");}
-  function openDetail(id){const p=state.products.find(x=>x.id===id);if(!p)return;const photos=p.productPhotos?.length?p.productPhotos:[placeholderImg(p.title)],v=publicVendor(p);document.getElementById("detailContent").innerHTML=`<article class="card"><img id="detailMainImg" class="main-photo" src="${photos[0]}" alt="${escapeAttr(p.title)}" onclick="openLightbox(this.src,'${escapeAttr(p.title)}')"><div class="card-body">${p.qty===0?`<div class="notice notice-danger">${p.stockMax>1?"Rupture de stock.":"Ce produit a déjà été acheté."}</div>`:''}<div class="row row-start"><span class="badge badge-green">✓ Annonce validée</span><span class="badge badge-blue">▧ ${photos.length} photo${photos.length>1?"s":""}</span></div><h2 style="margin:12px 0 5px;font-size:23px">${escapeHtml(p.title)}</h2><div class="price">${money(p.price)}</div><p style="font-size:14px;line-height:1.55">${escapeHtml(p.desc)}</p><div class="vendor-summary" style="display:flex;align-items:center;gap:10px">${avatarMarkup(v,"chat-avatar")}<span><strong>Vendeur : ${escapeHtml(v.name)}</strong><br>Faculté : ${escapeHtml(v.faculty)}</span></div><div class="thumbs">${photos.map((src,i)=>`<img src="${src}" class="${i===0?"selected":""}" alt="Photo ${i+1}" onclick="swapDetailPhoto(this,${p.id},${i})">`).join("")}</div><div class="divider"></div><div class="field"><label for="buyQty">Quantité souhaitée · disponible : ${p.qty}</label><input id="buyQty" type="number" min="1" max="${Math.max(1,p.qty)}" value="1" ${p.qty===0?"disabled":""}></div><button class="btn btn-blue" onclick="startDiscussion(${p.id})">▱ Envoyer un message au vendeur</button><a class="btn call-admin" style="margin-top:9px;text-decoration:none" href="tel:${escapeAttr(ADMIN_CONTACT.phone.replace(/\s/g,""))}"><span class="phone-icon">☎</span> Appeler l’Admin · ${escapeHtml(ADMIN_CONTACT.phone)}</a></div></article>`;showView("detail");}
+  function openDetail(id){const p=state.products.find(x=>x.id===id);if(!p)return;const photos=p.productPhotos?.length?p.productPhotos:[placeholderImg(p.title)],v=publicVendor(p);document.getElementById("detailContent").innerHTML=`<article class="card"><img id="detailMainImg" class="main-photo" src="${photos[0]}" alt="${escapeAttr(p.title)}" onclick="openLightbox(this.src,'${escapeAttr(p.title)}')"><div class="card-body">${p.qty===0?`<div class="notice notice-danger">${p.stockMax>1?"Rupture de stock.":"Ce produit a déjà été acheté."}</div>`:''}<div class="row row-start"><span class="badge badge-green">✓ Annonce validée</span><span class="badge badge-blue">▧ ${photos.length} photo${photos.length>1?"s":""}</span></div><h2 style="margin:12px 0 5px;font-size:23px">${escapeHtml(p.title)}</h2><div class="price">${money(p.price)}</div><p style="font-size:14px;line-height:1.55">${escapeHtml(p.desc)}</p><div class="vendor-summary" style="display:flex;align-items:center;gap:10px">${avatarMarkup(v,"chat-avatar")}<span><strong>Vendeur : ${escapeHtml(v.name)}</strong></span></div><div class="thumbs">${photos.map((src,i)=>`<img src="${src}" class="${i===0?"selected":""}" alt="Photo ${i+1}" onclick="swapDetailPhoto(this,${p.id},${i})">`).join("")}</div><div class="divider"></div><div class="field"><label for="buyQty">Quantité souhaitée · disponible : ${p.qty}</label><input id="buyQty" type="number" min="1" max="${Math.max(1,p.qty)}" value="1" ${p.qty===0?"disabled":""}></div><button class="btn btn-blue" onclick="startDiscussion(${p.id})">▱ Envoyer un message au vendeur</button><a class="btn call-admin" style="margin-top:9px;text-decoration:none" href="tel:${escapeAttr(ADMIN_CONTACT.phone.replace(/\s/g,""))}"><span class="phone-icon">☎</span> Appeler l’Admin · ${escapeHtml(ADMIN_CONTACT.phone)}</a></div></article>`;showView("detail");}
   function startDiscussion(id){const qtyInput=document.getElementById("buyQty"),fromDetail=!document.getElementById("view-detail").classList.contains("hidden");draftMessage="";if(fromDetail&&qtyInput&&!qtyInput.disabled){const p=state.products.find(x=>x.id===id),qty=Math.min(Math.max(1,Math.floor(Number(qtyInput.value))||1),p?.qty||1);draftMessage=`Bonjour, je suis intéressé(e) par « ${p?.title||""} » (quantité : ${qty}). Est-il toujours disponible ?`;}currentDiscussionProductId=id;currentRole="buyer";showView("discussions");}
   function isMyProduct(p){const s=state.sellerProfile;return !!s&&(p.vendorId===s.id||p.vendorPrivate?.email===s.email);}
   function setRole(role){currentRole=role;draftMessage="";renderDiscussions();}
@@ -158,9 +155,7 @@
     }
     const signup=authMode==="signup";
     root.innerHTML=`<h2>${signup?"Créer un compte":"Se connecter"}</h2><form onsubmit="authSubmit(event)">
-      ${signup?`<label style="display:block;cursor:pointer" aria-label="Choisir une photo de profil"><span id="signupCircle">${circle(signupPhoto,"＋")}</span><input type="file" accept="image/*" onchange="openCrop(this)" hidden></label>${field("aFirst","Prénom","text")}${field("aLast","Nom","text")}`:""}
-      ${field("aEmail","Adresse e-mail","email")}${field("aPassword","Mot de passe","password",'minlength="6"')}
-      ${signup?field("aConfirm","Confirmer le mot de passe","password",'minlength="6"'):""}
+      ${signup?`<label style="display:block;cursor:pointer" aria-label="Choisir une photo de profil"><span id="signupCircle">${circle(signupPhoto,"＋")}</span><input type="file" accept="image/*" onchange="openCrop(this)" hidden></label>${field("aLast","Nom","text")}${field("aFirst","Prénom","text")}${field("aPassword","Mot de passe","password",'minlength="6"')}${field("aConfirm","Confirmer le mot de passe","password",'minlength="6"')}${field("aEmail","Adresse e-mail","email")}${field("aPhone","Numéro de téléphone","tel",'placeholder="+224 6XX XX XX XX"')}<div class="field"><label for="aFaculty">Faculté</label><select id="aFaculty" required onchange="remplirDep()"><option value="">Choisir</option>${Object.keys(UNIVERSITY_CATALOG).map(f=>`<option value="${escapeAttr(f)}">${escapeHtml(f)}</option>`).join("")}</select></div><div class="field"><label for="aDepartment">Département</label><select id="aDepartment" required onchange="remplirProg()"><option value="">Choisir d’abord la faculté</option></select></div><div class="field"><label for="aProgram">Programme</label><select id="aProgram" required><option value="">Choisir d’abord le département</option></select></div><div class="field"><label for="aLevel">Niveau</label><select id="aLevel" required><option value="">Choisir</option><option>L1</option><option>L2</option><option>L3</option></select></div>`:`${field("aEmail","Adresse e-mail","email")}${field("aPassword","Mot de passe","password",'minlength="6"')}`}
       <button class="btn btn-blue" type="submit">${signup?"Créer le compte":"Se connecter"}</button></form>
       <p style="text-align:center;margin-top:16px">${signup?"Déjà un compte ?":"Pas encore de compte ?"} <a href="#" onclick="setAuthMode('${signup?"login":"signup"}');return false">${signup?"Se connecter":"S’inscrire"}</a></p>`;
   }
@@ -180,7 +175,10 @@
     let result;
     if(authMode==="signup"){
       if(password!==$("aConfirm").value)return showToast("Les deux mots de passe sont différents.");
-      result=await db.auth.signUp({email,password,options:{data:{first_name:$("aFirst").value.trim(),last_name:$("aLast").value.trim()}}});
+      const tel=$("aPhone").value.replace(/[\s.\-()]/g,"").replace(/^(\+224|00224)/,"");
+      if(!/^6\d{8}$/.test(tel))return showToast("Entrez un numéro guinéen : +224 6XX XX XX XX");
+      const department=$("aDepartment").value,program=$("aProgram").value;
+      result=await db.auth.signUp({email,password,options:{data:{first_name:$("aFirst").value.trim(),last_name:$("aLast").value.trim(),phone:"+224"+tel,faculty:$("aFaculty").value,department,program,level:$("aLevel").value}}});
       if(!result.error&&!result.data.session)return showToast("Confirmez votre e-mail avant de vous connecter.");
     }else result=await db.auth.signInWithPassword({email,password});
     if(result.error)return showToast("Erreur : "+result.error.message);
@@ -311,7 +309,7 @@
     p.verifyPhoto=await shrink(p.verifyPhoto);
     persist();
     const {vendorPrivate:v,verifyPhoto,status,...pub}=p;
-    pub.vendorPrivate={firstName:v.firstName,lastName:v.lastName,faculty:v.faculty};
+    pub.vendorPrivate={firstName:v.firstName,lastName:v.lastName};
     let {error}=await db.from("products").insert({id:p.id,data:pub});
     if(!error)({error}=await db.from("product_private").insert({product_id:p.id,data:{vendorPrivate:v,verifyPhoto}}));
     if(error)showToast("Envoi impossible : "+error.message);
@@ -1605,9 +1603,10 @@ html:root #sellerDashboard .seller-stat:nth-child(4) strong{color:#a78bfa}
   async function voirMembre(uid){
     const u=membres.find(m=>m.id===uid);
     const [{data:p},{data:x}]=await Promise.all([db.from("profiles").select("*").eq("id",uid).maybeSingle(),db.from("profiles_private").select("*").eq("id",uid).maybeSingle()]);
-    const info=[["Prénom",p?.first_name],["Nom",p?.last_name],["E-mail",u.email],["Faculté",p?.faculty],["Département",x?.department],["Programme",x?.program],["Téléphone",x?.phone],["Inscrit le",new Date(u.created_at).toLocaleDateString("fr-FR")],["Produits en ligne",u.products],["Signalements",u.reports],["Motifs",u.reasons],["Avis reçus",u.reviews]];
+    const {data:tous}=await db.rpc("admin_infos"),m=(tous||[]).find(z=>z.id===uid)?.infos||{};
+    const info=[["Niveau",m.level],["Prénom",p?.first_name],["Nom",p?.last_name],["E-mail",u.email],["Faculté",m.faculty||p?.faculty],["Département",m.department||x?.department],["Programme",m.program||x?.program],["Téléphone",m.phone||x?.phone],["Inscrit le",new Date(u.created_at).toLocaleDateString("fr-FR")],["Produits en ligne",u.products],["Signalements",u.reports],["Motifs",u.reasons],["Avis reçus",u.reviews]];
     const siens=state.products.filter(q=>q.vendorId===uid);
-    panel("Fiche utilisateur",`<div class="card card-body" style="overflow-wrap:anywhere">${/^(https:\/\/|data:image\/)/.test(p?.photo_url||"")?`<img alt="" src="${escapeAttr(p.photo_url)}" style="width:90px;height:90px;border-radius:50%;object-fit:cover">`:""}${info.map(([k,v])=>`<p><small>${k}</small><br><b>${escapeHtml(String(v??"—"))}</b></p>`).join("")}</div><h3>Ses produits</h3>${siens.map(q=>ligne(`${escapeHtml(q.title)} · ${money(q.price)}`,`voirProduit(${q.id})`)).join("")||"<p>Aucun.</p>"}<button type="button" class="btn btn-outline" onclick="removeUser('${uid}')">Supprimer le compte</button>`);
+    panel("Fiche utilisateur",`<button type="button" class="btn btn-blue" style="width:100%;margin-bottom:12px" onclick="modifierMembre('${uid}')">✏️ Modifier les informations</button><div class="card card-body" style="overflow-wrap:anywhere">${/^(https:\/\/|data:image\/)/.test(p?.photo_url||"")?`<img alt="" src="${escapeAttr(p.photo_url)}" style="width:90px;height:90px;border-radius:50%;object-fit:cover">`:""}${info.map(([k,v])=>`<p><small>${k}</small><br><b>${escapeHtml(String(v??"—"))}</b></p>`).join("")}</div><h3>Ses produits</h3>${siens.map(q=>ligne(`${escapeHtml(q.title)} · ${money(q.price)}`,`voirProduit(${q.id})`)).join("")||"<p>Aucun.</p>"}<button type="button" class="btn btn-outline" onclick="removeUser('${uid}')">Supprimer le compte</button>`);
   }
   const vendus=id=>state.reservations.filter(r=>r.productId===id).reduce((a,r)=>a+r.qty,0);
   function voirProduits(){
@@ -1643,5 +1642,121 @@ html:root .welcome{padding:14px 16px}
 #view-admin h3{font-size:16px;margin:16px 0 8px}
 #view-admin .card button,#moderation button{min-height:34px;padding:6px 12px!important;font-size:12px;border-radius:30px!important;border:1px solid var(--line);background:var(--blue-soft);color:var(--ink)}
 </style>
+<script id="inscription-v7">
+function options(id,liste){document.getElementById(id).innerHTML='<option value="">Choisir</option>'+liste.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join("");}
+function remplirDep(p="a"){options(p+"Department",Object.keys(UNIVERSITY_CATALOG[document.getElementById(p+"Faculty").value]||{}));options(p+"Program",[]);}
+function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.getElementById(p+"Faculty").value]||{})[document.getElementById(p+"Department").value]||[]);}
+(()=>{
+  const aller=showView;
+  showView=function(nom){
+    aller(nom);
+    if(nom!=="sell")return;
+    db.auth.getSession().then(({data})=>{
+      const u=data.session?.user;if(!u)return;
+      const m=u.user_metadata||{},el=id=>document.getElementById(id);
+      const mettre=(id,v)=>{const c=el(id);if(c&&!c.value&&v)c.value=v;};
+      mettre("vLastName",m.last_name);mettre("vFirstName",m.first_name);mettre("vPhone",m.phone);mettre("vEmail",u.email);mettre("vLevel",m.level);
+      if(el("vFaculty")&&!el("vFaculty").value&&m.faculty){
+        el("vFaculty").value=m.faculty;onFacultyChange();
+        mettre("vDepartment",m.department);onDepartmentChange();mettre("vProgram",m.program);
+      }
+    });
+  };
+})();
+</script>
+
+<script id="infos-v8">
+(()=>{
+  const champs=["vLastName","vFirstName","vFaculty","vDepartment","vProgram","vLevel","vEmail"];
+  champs.forEach(id=>{const c=document.getElementById(id);if(!c)return;c.required=false;(c.closest(".field")||c).style.display="none";});
+  document.querySelectorAll("#view-sell h2,#view-sell h3,#view-sell h4,#view-sell legend,#view-sell .section-title").forEach(t=>{if(t.textContent.includes("Coordonnées"))t.style.display="none";});
+  const complet=m=>m.phone&&UNIVERSITY_CATALOG[m.faculty]?.[m.department]?.includes(m.program)&&m.level;
+  const moi=async()=>(await db.auth.getSession()).data.session?.user;
+  function modifier(m){
+    panel("Mes informations",`<div class="field"><label>Téléphone</label><input id="mPhone" type="tel"></div>${[["mFaculty","Faculté"],["mDepartment","Département"],["mProgram","Programme"],["mLevel","Niveau"]].map(([id,l])=>`<div class="field"><label>${l}</label><select id="${id}"></select></div>`).join("")}<button type="button" class="btn btn-blue" id="mOk" style="width:100%">Enregistrer</button>`);
+    const el=id=>document.getElementById(id);
+    options("mFaculty",Object.keys(UNIVERSITY_CATALOG));options("mLevel",["L1","L2","L3"]);
+    el("mPhone").value=m.phone||"";el("mFaculty").value=m.faculty||"";remplirDep("m");el("mDepartment").value=m.department||"";remplirProg("m");el("mProgram").value=m.program||"";el("mLevel").value=m.level||"";
+    el("mFaculty").onchange=()=>remplirDep("m");el("mDepartment").onchange=()=>remplirProg("m");
+    el("mOk").onclick=async()=>{
+      const tel=el("mPhone").value.replace(/[\s.\-()]/g,"").replace(/^(\+224|00224)/,"");
+      const d={phone:"+224"+tel,faculty:el("mFaculty").value,department:el("mDepartment").value,program:el("mProgram").value,level:el("mLevel").value};
+      if(!/^6\d{8}$/.test(tel)||!complet(d))return showToast("Remplis tous les champs avec un numéro valide.");
+      const {error}=await db.auth.updateUser({data:d});
+      if(error)return showToast("Enregistrement impossible.");
+      history.back();setTimeout(renderAccount,200);
+    };
+  }
+  const compte=renderAccount;
+  renderAccount=async function(){
+    await compte();
+    const u=await moi(),zone=document.querySelector("#accountContent .pf-pane");
+    if(!u||!zone)return;
+    const m=u.user_metadata||{};
+    zone.querySelector("#mesinfos")?.remove();
+    zone.insertAdjacentHTML("afterbegin",`<div class="pf-card" id="mesinfos"><b>Mes informations (privées)</b>${[["Téléphone",m.phone],["Faculté",m.faculty],["Département",m.department],["Programme",m.program],["Niveau",m.level]].map(([l,v])=>`<p><small class="muted">${l}</small><br>${escapeHtml(v||"À compléter")}</p>`).join("")}<button type="button" class="btn btn-outline">Modifier</button></div>`);
+    zone.querySelector("#mesinfos button").onclick=()=>modifier(m);
+  };
+  const aller=showView;
+  showView=function(nom){
+    aller(nom);
+  };
+  const admin=renderAdmin;
+  renderAdmin=function(){
+    admin();
+    db.rpc("admin_infos").then(({data})=>{
+      const zone=document.getElementById("adminContent");
+      zone.querySelector("#etudiants")?.remove();
+      if(!data?.length)return;
+      zone.insertAdjacentHTML("beforeend",`<details id="etudiants" class="card card-body"><summary>Informations des étudiants (${data.length})</summary>${data.map(x=>{const m=x.infos||{};return `<p><b>${escapeHtml((m.first_name||"")+" "+(m.last_name||""))}</b><br>${[x.email,m.phone,m.faculty,m.department,m.program,m.level].filter(Boolean).map(escapeHtml).join(" · ")}</p>`;}).join("")}</details>`);
+    });
+  };
+})();
+</script>
+<script>
+  // Préremplir les informations privées à chaque nouvelle annonce
+  (()=>{
+    const ouvrir=showSellerForm;
+    showSellerForm=async function(...a){
+      ouvrir(...a);
+      const u=(await db.auth.getSession()).data.session?.user;if(!u)return;
+      const m=u.user_metadata||{},mettre=(id,v)=>{const c=$(id);if(c&&!c.value&&v)c.value=v;};
+      mettre("vLastName",m.last_name);mettre("vFirstName",m.first_name);mettre("vPhone",m.phone);mettre("vEmail",u.email);mettre("vLevel",m.level);
+      if($("vFaculty")&&!$("vFaculty").value&&m.faculty){
+        $("vFaculty").value=m.faculty;onFacultyChange();
+        mettre("vDepartment",m.department);onDepartmentChange();mettre("vProgram",m.program);
+      }
+    };
+  })();
+</script>
+<style>.a-l-inscription{display:none!important}</style>
+<script>
+  // Faculté, département, programme : demandés à l'inscription seulement
+  ["vFaculty","vDepartment","vProgram","vLevel"].forEach(id=>{const c=$(id);if(!c)return;c.required=false;(c.closest(".field")||c).classList.add("a-l-inscription");});
+
+  // L'Admin modifie les informations d'un étudiant
+  async function modifierMembre(uid){
+    const {data,error}=await db.rpc("admin_infos");
+    if(error)return showToast("Erreur : "+error.message);
+    const m=(data||[]).find(z=>z.id===uid)?.infos||{};
+    const champ=(id,l)=>`<div class="field"><label for="${id}">${l}</label><input id="${id}"></div>`;
+    const choix=(id,l)=>`<div class="field"><label for="${id}">${l}</label><select id="${id}"></select></div>`;
+    panel("Modifier l’étudiant",champ("eFirst","Prénom")+champ("eLast","Nom")+champ("ePhone","Téléphone")+choix("eFaculty","Faculté")+choix("eDepartment","Département")+choix("eProgram","Programme")+choix("eLevel","Niveau")+'<button type="button" class="btn btn-blue" style="width:100%" id="eOk">Enregistrer</button>');
+    options("eFaculty",Object.keys(UNIVERSITY_CATALOG));options("eLevel",["L1","L2","L3"]);
+    $("eFaculty").value=m.faculty||"";remplirDep("e");$("eDepartment").value=m.department||"";remplirProg("e");$("eProgram").value=m.program||"";$("eLevel").value=m.level||"";
+    $("eFaculty").onchange=()=>remplirDep("e");$("eDepartment").onchange=()=>remplirProg("e");
+    $("eFirst").value=m.first_name||"";$("eLast").value=m.last_name||"";$("ePhone").value=m.phone||"";
+    $("eOk").onclick=async()=>{
+      const infos={};
+      [["first_name","eFirst"],["last_name","eLast"],["phone","ePhone"],["faculty","eFaculty"],["department","eDepartment"],["program","eProgram"],["level","eLevel"]].forEach(([k,id])=>{const v=$(id).value.trim();if(v)infos[k]=v;});
+      const {error}=await db.rpc("admin_modifier",{uid,infos});
+      if(error)return showToast("Erreur : "+error.message);
+      showToast("Informations modifiées.");$("panel")?.remove();
+      await syncProducts();await renderDashboard();
+    };
+  }
+  // Recharger ses informations à l'ouverture du site
+  db?.auth.getSession().then(({data})=>{if(data.session)db.auth.refreshSession();});
+</script>
 </body>
 </html>
