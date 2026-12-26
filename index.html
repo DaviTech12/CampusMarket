@@ -749,6 +749,8 @@
     const c=inbox[i],read=readMails();
     if(!read.includes(c.id)){try{localStorage.setItem("cm_mails",JSON.stringify([...read,c.id]));}catch(e){}}
     row.children[1].style.fontWeight=400;
+    const reste=inbox.filter(m=>!readMails().includes(m.id)).length;
+    document.querySelectorAll(".boite .count").forEach(n=>{if(reste)n.textContent=reste;else n.remove();});
     panel("Message",`<div class="card card-body" style="overflow-wrap:anywhere"><h3>${escapeHtml(c.name)}</h3><p style="color:var(--muted)">${escapeHtml(c.email)}<br>${new Date(c.created_at).toLocaleString("fr-FR")}</p><hr><p style="white-space:pre-wrap;line-height:1.6">${escapeHtml(c.message)}</p><a class="btn btn-blue" style="text-decoration:none" href="mailto:${escapeAttr(encodeURIComponent(c.email).replace("%40","@"))}?subject=${encodeURIComponent("Réponse de CampusMarket")}">↩ Répondre</a></div>`);
   }
   async function renderDashboard(){
@@ -758,8 +760,7 @@
     const {users,contacts,...stats}=d;
     const small=(t,a)=>`<button type="button" class="btn btn-outline btn-inline" style="margin:4px" onclick="${a}">${t}</button>`;
     $("dash").innerHTML=`<h2 class="bar-title">Tableau de bord</h2><div class="stat-grid">${Object.entries(stats).map(([k,v])=>`<div class="seller-stat"><strong>${v}</strong><span>${k}</span></div>`).join("")}</div>
-      <h3>Utilisateurs</h3>${users.map(u=>`<div class="card card-body" style="margin-bottom:10px;overflow-wrap:anywhere${u.reports>=3?";border:2px solid #ef4444":""}"><strong>${escapeHtml(u.name||"Sans nom")}</strong><br>${escapeHtml(u.email)}<br>${u.products} produit(s) · ${u.reports} signalement(s)${u.reports>=3?"<br><strong>🚨 Compte à examiner</strong>":""}${u.reasons?`<br><small>Motifs : ${escapeHtml(u.reasons)}</small>`:""}${u.reviews?`<br><small>Avis : ${escapeHtml(u.reviews)}</small>`:""}<br>${u.id===me?"":small("Supprimer le compte",`removeUser('${u.id}')`)}</div>`).join("")}
-      <h3>Produits</h3>${state.products.map(p=>`<div class="card card-body" style="margin-bottom:10px">${escapeHtml(p.title)} · ${money(p.price)}<div>${small("Modifier",`adminEdit(${p.id})`)}${small("Retirer",`moderate(${p.id},'rejected')`)}${small("Supprimer",`removeProduct(${p.id})`)}</div></div>`).join("")}
+      ${(membres=users,carteAdmin("👥 Utilisateurs",users.length,"voirMembres()"))}${carteAdmin("📦 Produits",state.products.length,"voirProduits()")}
       ${inboxHTML(contacts)}`;
   }
   async function done(error){
@@ -1453,15 +1454,7 @@ html:root .wa .wa-msg.me{background:var(--bulle,linear-gradient(135deg,#3b7ddd,#
       });
     });
     r.insertAdjacentHTML("beforeend",'<label class="file-button">Choisir une image du téléphone<input type="file" accept="image/*"></label>');
-    r.querySelector("input[type=file]").onchange=async e=>{
-      try{
-        const img=await createImageBitmap(e.target.files[0]),k=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement("canvas");
-        c.width=img.width*k;c.height=img.height*k;c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-        const v=`linear-gradient(#0006,#0006),url(${c.toDataURL("image/jpeg",.7)}) center/cover`;
-        document.documentElement.style.setProperty("--fond-chat",v);
-        localStorage.setItem("cm_image",v);showToast("Fond appliqué");
-      }catch(err){showToast("Image impossible à enregistrer.");}
-    };
+    r.querySelector("input[type=file]").onchange=e=>{if(e.target.files[0])ajusterFond(e.target.files[0]);e.target.value="";};
   }
 
   let cherche="";
@@ -1553,6 +1546,78 @@ html:root #sellerDashboard .seller-stat:nth-child(4) strong{color:#a78bfa}
   const voir=openDetail;openDetail=function(id){voir(id);suivre(id,"view",true);};
   const fav=toggleFav;toggleFav=function(id,b){fav(id,b);suivre(id,"fav",favs().includes(id));};
 })();
+</script>
+<style>
+  html body .wa header,html[data-light] body .wa header{background:#14306f!important;color:#fff!important}
+  html body .wa header :is(strong,b,small,span:not(.chat-avatar),button){color:#fff!important;opacity:1}
+</style>
+<script>
+  // Ajuster la photo de fond
+  function ajusterFond(file){
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onerror=()=>showToast("Image illisible.");
+    img.onload=()=>{
+      const W=540,H=Math.round(W*innerHeight/innerWidth);
+      document.body.insertAdjacentHTML("beforeend",`<div id="cadrage" style="position:fixed;inset:0;z-index:90;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px"><canvas width="${W}" height="${H}" style="flex:1;min-height:0;max-width:100%;touch-action:none"></canvas><label style="width:100%">Zoom <input type="range" min="1" max="4" step="0.01" value="1" style="width:100%"></label><label style="width:100%">Luminosité <input type="range" min="-70" max="50" value="-20" style="width:100%"></label><div style="display:flex;gap:10px;width:100%"><button type="button" class="btn btn-outline" style="flex:1">Annuler</button><button type="button" class="btn btn-blue" style="flex:1">OK</button></div></div>`);
+      const box=$("cadrage"),cv=box.querySelector("canvas"),x=cv.getContext("2d"),[zoom,lum]=box.querySelectorAll("input"),[non,ok]=box.querySelectorAll("button");
+      const base=Math.max(W/img.width,H/img.height);let dx=0,dy=0,last=null;
+      function draw(){
+        const k=base*zoom.value,w=img.width*k,h=img.height*k,mx=(w-W)/2,my=(h-H)/2;
+        dx=Math.max(-mx,Math.min(mx,dx));dy=Math.max(-my,Math.min(my,dy));
+        x.drawImage(img,(W-w)/2+dx,(H-h)/2+dy,w,h);
+        x.fillStyle=lum.value<0?`rgba(0,0,0,${-lum.value/100})`:`rgba(255,255,255,${lum.value/100})`;x.fillRect(0,0,W,H);
+      }
+      cv.onpointerdown=e=>{last=e;cv.setPointerCapture(e.pointerId);};
+      cv.onpointermove=e=>{if(!last)return;const r=W/cv.getBoundingClientRect().width;dx+=(e.clientX-last.clientX)*r;dy+=(e.clientY-last.clientY)*r;last=e;draw();};
+      cv.onpointerup=cv.onpointercancel=()=>last=null;
+      zoom.oninput=lum.oninput=draw;
+      non.onclick=()=>box.remove();
+      ok.onclick=()=>{
+        const v=`url(${cv.toDataURL("image/jpeg",0.75)}) center/cover`;
+        document.documentElement.style.setProperty("--fond-chat",v);
+        try{localStorage.setItem("cm_image",v);showToast("Fond appliqué");}catch(e){showToast("Fond appliqué, mais trop lourd pour être gardé.");}
+        box.remove();
+      };
+      draw();URL.revokeObjectURL(url);
+    };
+    img.src=url;
+  }
+
+  // Admin : utilisateurs et produits
+  let membres=[];
+  function carteAdmin(titre,nombre,action){return `<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:12px;padding:20px;display:flex;justify-content:space-between" onclick="${action}"><b>${titre}</b><span>${nombre} ›</span></button>`;}
+  function liste(titre,tris,rows,cherche){
+    panel(titre,`<input id="aQ" type="search" placeholder="Rechercher" style="width:100%;margin-bottom:10px">${tris?`<select id="aTri" style="width:100%;margin-bottom:10px">${tris}</select>`:""}<div id="aZone"></div>`);
+    let max=30;
+    const draw=()=>{
+      const mot=$("aQ").value.toLowerCase();
+      let l=rows.filter(r=>cherche(r).toLowerCase().includes(mot));
+      if(tris)l=l.slice().sort($("aTri").value==="plus"?(a,b)=>b.ventes-a.ventes:$("aTri").value==="moins"?(a,b)=>a.ventes-b.ventes:(a,b)=>b.id-a.id);
+      $("aZone").innerHTML=l.slice(0,max).map(r=>r.html).join("")+(l.length>max?'<button type="button" class="btn btn-blue" id="aPlus">Voir plus</button>':"")||"<p>Aucun résultat.</p>";
+      if($("aPlus"))$("aPlus").onclick=()=>{max+=30;draw();};
+    };
+    $("aQ").oninput=draw;if(tris)$("aTri").onchange=draw;draw();
+  }
+  const ligne=(texte,action)=>`<button type="button" class="btn btn-outline" style="width:100%;margin-bottom:8px;text-align:left;overflow-wrap:anywhere" onclick="${action}">${texte}</button>`;
+  function voirMembres(){
+    liste("Utilisateurs","",membres.map(u=>({id:0,txt:(u.name||"")+" "+u.email,html:ligne(`<b>${escapeHtml(u.name||"Sans nom")}</b>${u.reports>=3?" 🚨":""}<br><small>${escapeHtml(u.email)}</small>`,`voirMembre('${u.id}')`)})),r=>r.txt);
+  }
+  async function voirMembre(uid){
+    const u=membres.find(m=>m.id===uid);
+    const [{data:p},{data:x}]=await Promise.all([db.from("profiles").select("*").eq("id",uid).maybeSingle(),db.from("profiles_private").select("*").eq("id",uid).maybeSingle()]);
+    const info=[["Prénom",p?.first_name],["Nom",p?.last_name],["E-mail",u.email],["Faculté",p?.faculty],["Département",x?.department],["Programme",x?.program],["Téléphone",x?.phone],["Inscrit le",new Date(u.created_at).toLocaleDateString("fr-FR")],["Produits en ligne",u.products],["Signalements",u.reports],["Motifs",u.reasons],["Avis reçus",u.reviews]];
+    const siens=state.products.filter(q=>q.vendorId===uid);
+    panel("Fiche utilisateur",`<div class="card card-body" style="overflow-wrap:anywhere">${/^(https:\/\/|data:image\/)/.test(p?.photo_url||"")?`<img alt="" src="${escapeAttr(p.photo_url)}" style="width:90px;height:90px;border-radius:50%;object-fit:cover">`:""}${info.map(([k,v])=>`<p><small>${k}</small><br><b>${escapeHtml(String(v??"—"))}</b></p>`).join("")}</div><h3>Ses produits</h3>${siens.map(q=>ligne(`${escapeHtml(q.title)} · ${money(q.price)}`,`voirProduit(${q.id})`)).join("")||"<p>Aucun.</p>"}<button type="button" class="btn btn-outline" onclick="removeUser('${uid}')">Supprimer le compte</button>`);
+  }
+  const vendus=id=>state.reservations.filter(r=>r.productId===id).reduce((a,r)=>a+r.qty,0);
+  function voirProduits(){
+    liste("Produits",'<option value="recent">Plus récents</option><option value="plus">Les plus achetés</option><option value="moins">Les moins achetés</option>',state.products.map(q=>({id:q.id,ventes:vendus(q.id),txt:q.title,html:ligne(`<b>${escapeHtml(q.title)}</b><br><small>${money(q.price)} · ${vendus(q.id)} vendu(s)</small>`,`voirProduit(${q.id})`)})),r=>r.txt);
+  }
+  function voirProduit(id){
+    const q=state.products.find(y=>y.id===id);if(!q)return;
+    const b=(t,a)=>`<button type="button" class="btn btn-outline" style="width:100%;margin-top:8px" onclick="${a}">${t}</button>`;
+    panel("Fiche produit",`<div class="card card-body">${q.productPhotos?.[0]?`<img alt="" src="${escapeAttr(q.productPhotos[0])}" style="width:100%;max-height:220px;object-fit:contain">`:""}<h3>${escapeHtml(q.title)}</h3><p>${money(q.price)} · Stock : ${Number(q.qty)||0} · ${vendus(id)} vendu(s)</p><p>${escapeHtml(q.desc||"")}</p>${b("Modifier",`adminEdit(${id})`)}${b("Retirer",`moderate(${id},'rejected')`)}${b("Supprimer",`removeProduct(${id})`)}</div>`);
+  }
 </script>
 <style id="compact-v6">
 html:root .wa *,html:root input,html:root textarea{box-shadow:none!important;text-shadow:none!important}
