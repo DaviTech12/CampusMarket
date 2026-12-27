@@ -1766,7 +1766,8 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
   if(location.hash.includes("error_code=otp_expired"))showToast("Lien expiré ou déjà utilisé. Essayez de vous connecter.");
 </script>
 <style>
-  .point{display:inline-block;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #fff;margin:0 0 0 -18px;align-self:flex-end;flex:0 0 auto}
+  .av{position:relative;display:inline-flex;flex:0 0 auto;align-self:center}
+  .av .point{position:absolute!important;right:1px;bottom:1px;width:15px;height:15px;box-sizing:border-box;border-radius:50%;background:#31d158;border:3px solid #19264a;z-index:2}
   #etat{display:block;font-size:12px;opacity:.85;font-weight:400}
   .coches{color:#9ca3af;margin-left:4px;font-weight:700}.coches.lu{color:#38bdf8}
   #micro{touch-action:none;user-select:none}
@@ -1797,8 +1798,11 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
   document.addEventListener("visibilitychange",()=>{if(salle)document.hidden?salle.untrack():salle.track({t:Date.now()});});
   function point(avant,id){
     const a=avant?.querySelector(".chat-avatar");if(!a)return;
-    if(a.nextElementSibling?.classList.contains("point"))a.nextElementSibling.remove();
-    if(enLigne[id])a.insertAdjacentHTML("afterend",'<span class="point" title="En ligne"></span>');
+    let w=a.parentElement.classList.contains("av")?a.parentElement:null;
+    w?.querySelector(".point")?.remove();
+    if(!enLigne[id])return;
+    if(!w){w=document.createElement("span");w.className="av";a.before(w);w.appendChild(a);}
+    w.insertAdjacentHTML("beforeend",'<span class="point" title="En ligne"></span>');
   }
   function etat(){
     document.querySelectorAll("#discussionContent .wa-row").forEach((r,i)=>{if(chats[i])point(r,other(chats[i]));});
@@ -1875,5 +1879,9 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
   }
   if(db){db.auth.onAuthStateChange(()=>setTimeout(entrer,0));entrer();}
 </script>
+<style>
+  html body #discussionContent .wa-row .chat-avatar,html body .wa header .chat-avatar{border:0!important;outline:0!important;box-shadow:none!important}
+  html body #discussionContent .wa-row .count{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 22px!important;width:22px!important;min-width:22px!important;height:22px!important;padding:0!important;border-radius:50%!important;justify-self:end;align-self:center;font-size:12px}
+</style>
 </body>
 </html>
