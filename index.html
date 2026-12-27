@@ -430,7 +430,7 @@
     root.innerHTML="<h2>Discussions</h2>"+(chats.map((c,i)=>{const w=who(other(c)),m=c.list.at(-1),p=state.products.find(x=>x.id===c.product_id);return `<button class="wa-row" onclick="showChat(${i})">${w.avatar}<span><strong>${escapeHtml(w.name)}</strong>${p?`<em>${escapeHtml(p.title)}</em>`:""}<small>${m.sender===me?"Toi : ":""}${escapeHtml(m.body.slice(0,40))}</small></span><time>${jour(m.created_at)===jour(Date.now())?heure(m.created_at):jour(m.created_at)}</time></button>`;}).join("")||"<p>Aucune discussion.</p>");
   };
   function showChat(i){drawChat(chats[i]);}
-  function closeChat(){$("chat")?.remove();openChat=null;}
+  function closeChat(){window.stopVocal?.();$("chat")?.remove();openChat=null;}
   function drawChat(c,draft=""){
     closeChat();openChat=c;
     const w=who(other(c)),box=document.createElement("div");
@@ -1824,17 +1824,43 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
     document.querySelectorAll("#chatList .wa-msg").forEach((b,i)=>{
       const m=c.list[i];if(!m)return;
       if(m.body.startsWith("voix|")){
-        const [,chemin,sec]=m.body.split("|"),heure=b.querySelector("small");
-        const jouer=document.createElement("button");jouer.type="button";jouer.className="btn btn-outline btn-inline";
-        jouer.textContent=`▶ Vocal ${duree(Number(sec)||0)}`;
-        jouer.onclick=async()=>{const {data,error}=await db.storage.from("voix").createSignedUrl(chemin,300);if(error)return showToast("Vocal introuvable.");new Audio(data.signedUrl).play();};
-        b.textContent="";b.append(jouer,heure||"");
+        bulleVocale(b,m);
       }
       if(m.sender===me)b.querySelector("small")?.insertAdjacentHTML("beforeend",`<span class="coches${m.read_at?" lu":""}" title="${m.read_at?"Vu":"Envoyé"}">✓✓</span>`);
     });
     if(!document.hidden&&c.list.some(m=>m.sender!==me&&!m.read_at))db.rpc("mark_read",{p:c.product_id,b:c.buyer}).then(()=>{});
   };
   const duree=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  const son=new Audio();let enCours="",dureeEnCours=1;
+  function majVocaux(){
+    document.querySelectorAll(".vocal").forEach(v=>{
+      const actif=v.dataset.chemin===enCours,joue=actif&&!son.paused,total=Number(v.dataset.sec)||1,t=actif?son.currentTime:0;
+      const b=v.querySelector(".lecture");
+      b.innerHTML=joue?'<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>':'<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+      b.setAttribute("aria-label",joue?"Pause":"Lire");
+      v.querySelector("input").value=Math.min(100,t/total*100);
+      v.querySelector(".temps").textContent=duree(Math.floor(t>0?t:total));
+    });
+  }
+  window.stopVocal=()=>{son.pause();enCours="";};
+  son.onplay=son.onpause=son.ontimeupdate=majVocaux;
+  son.onended=()=>{son.currentTime=0;majVocaux();};
+  async function lireVocal(chemin){
+    if(chemin===enCours&&son.src){son.paused?son.play():son.pause();return;}
+    son.pause();enCours=chemin;
+    const {data,error}=await db.storage.from("voix").createSignedUrl(chemin,3600);
+    if(error){enCours="";return showToast("Vocal introuvable.");}
+    if(enCours!==chemin)return;
+    son.src=data.signedUrl;son.play().catch(()=>showToast("Touchez encore pour lire."));
+  }
+  function bulleVocale(b,m){
+    const [,chemin,sec]=m.body.split("|"),heure=b.querySelector("small");
+    b.innerHTML=`<div class="vocal"><span class="qui">${who(m.sender).avatar}<i>🎤</i></span><button type="button" class="lecture"></button><span class="piste"><input type="range" min="0" max="100" value="0" aria-label="Position"><span class="temps"></span></span></div>`;
+    const v=b.firstChild;v.dataset.chemin=chemin;v.dataset.sec=Number(sec)||1;
+    v.querySelector(".lecture").onclick=()=>lireVocal(chemin);
+    v.querySelector("input").oninput=e=>{if(chemin===enCours)son.currentTime=e.target.value/100*v.dataset.sec;};
+    if(heure)b.append(heure);majVocaux();
+  }
   const chatUI=drawChat;
   drawChat=function(c,draft){
     chatUI(c,draft);
@@ -1842,7 +1868,7 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
     let dernier=0;
     $("chatText").addEventListener("input",()=>{if(salle&&Date.now()-dernier>1500){dernier=Date.now();salle.send({type:"broadcast",event:"ecrit",payload:{from:me,to:other(openChat)}});}});
     f.insertAdjacentHTML("beforeend",'<button type="button" id="micro" aria-label="Maintenir pour enregistrer un vocal">🎤</button>');
-    brancherMicro($("micro"));drawMessages();etat();
+    brancherMicro($("micro"));drawMessages();etat();loadPeople([me]).then(()=>{if(openChat)drawMessages();});
   };
   function brancherMicro(b){
     let presse=false,rec=null,x0=0,annule=false;
@@ -1882,6 +1908,13 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
 <style>
   html body #discussionContent .wa-row .chat-avatar,html body .wa header .chat-avatar{border:0!important;outline:0!important;box-shadow:none!important}
   html body #discussionContent .wa-row .count{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 22px!important;width:22px!important;min-width:22px!important;height:22px!important;padding:0!important;border-radius:50%!important;justify-self:end;align-self:center;font-size:12px}
+</style>
+<style>
+  .vocal{display:flex;align-items:center;gap:10px;width:min(68vw,300px)}
+  .vocal .qui{position:relative;flex:0 0 auto}.vocal .qui i{position:absolute;right:-4px;bottom:-2px;font-style:normal;font-size:16px}
+  .vocal .lecture{border:0;background:none;color:inherit;padding:6px;flex:0 0 auto}
+  .vocal .piste{flex:1;min-width:0}.vocal input{width:100%!important;min-height:0!important;background:none!important;border:0!important;accent-color:#fbbf24}
+  .vocal .temps{display:block;font-size:12px;opacity:.8}
 </style>
 </body>
 </html>
