@@ -178,8 +178,8 @@
       const tel=$("aPhone").value.replace(/[\s.\-()]/g,"").replace(/^(\+224|00224)/,"");
       if(!/^6\d{8}$/.test(tel))return showToast("Entrez un numéro guinéen : +224 6XX XX XX XX");
       const department=$("aDepartment").value,program=$("aProgram").value;
-      result=await db.auth.signUp({email,password,options:{data:{first_name:$("aFirst").value.trim(),last_name:$("aLast").value.trim(),phone:"+224"+tel,faculty:$("aFaculty").value,department,program,level:$("aLevel").value}}});
-      if(!result.error&&!result.data.session)return showToast("Confirmez votre e-mail avant de vous connecter.");
+      result=await db.auth.signUp({email,password,options:{emailRedirectTo:"https://davitech12.github.io/CampusMarket/",data:{first_name:$("aFirst").value.trim(),last_name:$("aLast").value.trim(),phone:"+224"+tel,faculty:$("aFaculty").value,department,program,level:$("aLevel").value}}});
+      if(!result.error&&!result.data.session){authMode="login";await renderAccount();return ecranEmail(email);}
     }else result=await db.auth.signInWithPassword({email,password});
     if(result.error)return showToast("Erreur : "+result.error.message);
     await renderAccount();signupPhoto=null;authMode="login";
@@ -1757,6 +1757,13 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
   }
   // Recharger ses informations à l'ouverture du site
   db?.auth.getSession().then(({data})=>{if(data.session)db.auth.refreshSession();});
+</script>
+<script>
+  // Écran « Confirmez votre e-mail » après l'inscription
+  function ecranEmail(adresse){
+    panel("Confirmez votre e-mail",`<div class="card card-body" style="text-align:center;line-height:1.7"><p style="font-size:56px;margin:0">📧</p><p>Un e-mail a été envoyé à<br><b style="overflow-wrap:anywhere">${escapeHtml(adresse)}</b></p><p>1. Ouvrez votre boîte e-mail.<br>2. Cherchez le message de CampusMarket (vérifiez les <b>spams</b>).<br>3. Touchez le lien, puis revenez vous connecter.</p><a class="btn btn-blue" style="display:block;text-decoration:none" href="https://mail.google.com/" target="_blank" rel="noopener">Ouvrir Gmail</a><button type="button" class="btn btn-outline" style="width:100%;margin-top:10px" onclick="$('panel').remove();showView('account')">J’ai confirmé, me connecter</button></div>`);
+  }
+  if(location.hash.includes("error_code=otp_expired"))showToast("Lien expiré ou déjà utilisé. Essayez de vous connecter.");
 </script>
 </body>
 </html>
