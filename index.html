@@ -1429,8 +1429,8 @@ html:root .wa .wa-msg.me{background:var(--bulle,linear-gradient(135deg,#3b7ddd,#
 </style>
 <script>
 (()=>{
-  const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
-  const garder=(k,v,nom)=>{v?document.documentElement.style.setProperty(nom,v):document.documentElement.style.removeProperty(nom);try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+  const lire=k=>{try{return me&&localStorage.getItem(k+"_"+me)}catch(e){return null}};
+  const garder=(k,v,nom)=>{v?document.documentElement.style.setProperty(nom,v):document.documentElement.style.removeProperty(nom);try{v?localStorage.setItem(k+"_"+me,v):localStorage.removeItem(k+"_"+me)}catch(e){}};
   const choix=[
     ["Fond de discussion","cm_fond","--fond-chat",["","linear-gradient(160deg,#0f3d2e,#0b1a17)","linear-gradient(160deg,#3a1f4f,#120d22)","linear-gradient(160deg,#4a2a10,#1a100a)","linear-gradient(160deg,#10395c,#07121f)","#000"]],
     ["Couleur de mes messages","cm_bulle","--bulle",["","linear-gradient(135deg,#1f9d63,#146343)","linear-gradient(135deg,#d9730d,#9a4d05)","linear-gradient(135deg,#8b5cf6,#5b21b6)","linear-gradient(135deg,#db2777,#9d174d)"]]
@@ -1573,7 +1573,7 @@ html:root #sellerDashboard .seller-stat:nth-child(4) strong{color:#a78bfa}
       ok.onclick=()=>{
         const v=`url(${cv.toDataURL("image/jpeg",0.75)}) center/cover`;
         document.documentElement.style.setProperty("--fond-chat",v);
-        try{localStorage.setItem("cm_image",v);showToast("Fond appliqué");}catch(e){showToast("Fond appliqué, mais trop lourd pour être gardé.");}
+        try{localStorage.setItem("cm_image_"+me,v);showToast("Fond appliqué");}catch(e){showToast("Fond appliqué, mais trop lourd pour être gardé.");}
         box.remove();
       };
       draw();URL.revokeObjectURL(url);
@@ -1694,8 +1694,8 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
     if(!u||!zone)return;
     const m=u.user_metadata||{};
     zone.querySelector("#mesinfos")?.remove();
-    zone.insertAdjacentHTML("afterbegin",`<div class="pf-card" id="mesinfos"><b>Mes informations (privées)</b>${[["Téléphone",m.phone],["Faculté",m.faculty],["Département",m.department],["Programme",m.program],["Niveau",m.level]].map(([l,v])=>`<p><small class="muted">${l}</small><br>${escapeHtml(v||"À compléter")}</p>`).join("")}<button type="button" class="btn btn-outline">Modifier</button></div>`);
-    zone.querySelector("#mesinfos button").onclick=()=>modifier(m);
+    zone.insertAdjacentHTML("afterbegin",`<div class="pf-card" id="mesinfos"><b>Mes informations (privées)</b>${[["Téléphone",m.phone],["Faculté",m.faculty],["Département",m.department],["Programme",m.program],["Niveau",m.level]].map(([l,v])=>`<p><small class="muted">${l}</small><br>${escapeHtml(v||"À compléter")}</p>`).join("")}<button type="button" class="btn btn-outline">${["phone","faculty","department","program","level"].every(k=>m[k])?"Demander une modification à l’Admin":"Compléter"}</button></div>`);
+    zone.querySelector("#mesinfos button").onclick=()=>["phone","faculty","department","program","level"].every(k=>m[k])?demanderModif():modifier(m);
   };
   const aller=showView;
   showView=function(nom){
@@ -1764,6 +1764,116 @@ function remplirProg(p="a"){options(p+"Program",(UNIVERSITY_CATALOG[document.get
     panel("Confirmez votre e-mail",`<div class="card card-body" style="text-align:center;line-height:1.7"><p style="font-size:56px;margin:0">📧</p><p>Un e-mail a été envoyé à<br><b style="overflow-wrap:anywhere">${escapeHtml(adresse)}</b></p><p>1. Ouvrez votre boîte e-mail.<br>2. Cherchez le message de CampusMarket (vérifiez les <b>spams</b>).<br>3. Touchez le lien, puis revenez vous connecter.</p><a class="btn btn-blue" style="display:block;text-decoration:none" href="https://mail.google.com/" target="_blank" rel="noopener">Ouvrir Gmail</a><button type="button" class="btn btn-outline" style="width:100%;margin-top:10px" onclick="$('panel').remove();showView('account')">J’ai confirmé, me connecter</button></div>`);
   }
   if(location.hash.includes("error_code=otp_expired"))showToast("Lien expiré ou déjà utilisé. Essayez de vous connecter.");
+</script>
+<style>
+  .point{display:inline-block;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #fff;margin:0 0 0 -18px;align-self:flex-end;flex:0 0 auto}
+  #etat{display:block;font-size:12px;opacity:.85;font-weight:400}
+  .coches{color:#9ca3af;margin-left:4px;font-weight:700}.coches.lu{color:#38bdf8}
+  #micro{touch-action:none;user-select:none}
+  #onde{position:fixed;left:8px;right:8px;bottom:8px;z-index:95;display:flex;align-items:center;gap:8px;padding:14px;border-radius:30px;background:#0b1b4d;color:#fff;pointer-events:none}
+  #onde i{flex:1;height:4px;border-radius:3px;background:#fbbf24}
+</style>
+<script>
+  // Fond personnel, présence, « écrit… », vu et vocaux
+  function fondPerso(){
+    [["cm_fond","--fond-chat"],["cm_bulle","--bulle"],["cm_image","--fond-chat"]].forEach(([k,v],i)=>{
+      if(i<2)document.documentElement.style.removeProperty(v);
+      let x=null;try{x=me&&localStorage.getItem(k+"_"+me);}catch(e){}
+      if(x)document.documentElement.style.setProperty(v,x);
+    });
+  }
+  let salle=null,enLigne={},ecrit={},moiSalle=null;
+  async function entrer(){
+    const id=(await db.auth.getSession()).data.session?.user.id||null;
+    me=id;fondPerso();
+    if(id===moiSalle)return;
+    moiSalle=id;if(salle){db.removeChannel(salle);salle=null;enLigne={};}
+    if(!id)return;
+    salle=db.channel("enligne",{config:{presence:{key:id}}});
+    salle.on("presence",{event:"sync"},()=>{enLigne=salle.presenceState();etat();})
+      .on("broadcast",{event:"ecrit"},({payload:p})=>{if(p.to!==me)return;clearTimeout(ecrit[p.from]);ecrit[p.from]=setTimeout(()=>{delete ecrit[p.from];etat();},3000);etat();})
+      .subscribe(s=>{if(s==="SUBSCRIBED"&&!document.hidden)salle.track({t:Date.now()});});
+  }
+  document.addEventListener("visibilitychange",()=>{if(salle)document.hidden?salle.untrack():salle.track({t:Date.now()});});
+  function point(avant,id){
+    const a=avant?.querySelector(".chat-avatar");if(!a)return;
+    if(a.nextElementSibling?.classList.contains("point"))a.nextElementSibling.remove();
+    if(enLigne[id])a.insertAdjacentHTML("afterend",'<span class="point" title="En ligne"></span>');
+  }
+  function etat(){
+    document.querySelectorAll("#discussionContent .wa-row").forEach((r,i)=>{if(chats[i])point(r,other(chats[i]));});
+    const h=document.querySelector("#chat header");if(!h||!openChat)return;
+    const id=other(openChat);point(h,id);
+    if(!$("etat"))h.querySelector("strong")?.insertAdjacentHTML("beforeend",'<span id="etat"></span>');
+    if($("etat"))$("etat").textContent=ecrit[id]?"est en train d’écrire…":enLigne[id]?"en ligne":"";
+  }
+  const listeUI=renderDiscussions;
+  renderDiscussions=function(){
+    listeUI();
+    document.querySelectorAll("#discussionContent .wa-row small").forEach(n=>{if(n.textContent.includes("voix|"))n.textContent="🎤 Message vocal";});
+    etat();
+  };
+  const messagesUI=drawMessages;
+  drawMessages=function(){
+    messagesUI();
+    const c=openChat;if(!c)return;
+    document.querySelectorAll("#chatList .wa-msg").forEach((b,i)=>{
+      const m=c.list[i];if(!m)return;
+      if(m.body.startsWith("voix|")){
+        const [,chemin,sec]=m.body.split("|"),heure=b.querySelector("small");
+        const jouer=document.createElement("button");jouer.type="button";jouer.className="btn btn-outline btn-inline";
+        jouer.textContent=`▶ Vocal ${duree(Number(sec)||0)}`;
+        jouer.onclick=async()=>{const {data,error}=await db.storage.from("voix").createSignedUrl(chemin,300);if(error)return showToast("Vocal introuvable.");new Audio(data.signedUrl).play();};
+        b.textContent="";b.append(jouer,heure||"");
+      }
+      if(m.sender===me)b.querySelector("small")?.insertAdjacentHTML("beforeend",`<span class="coches${m.read_at?" lu":""}" title="${m.read_at?"Vu":"Envoyé"}">✓✓</span>`);
+    });
+    if(!document.hidden&&c.list.some(m=>m.sender!==me&&!m.read_at))db.rpc("mark_read",{p:c.product_id,b:c.buyer}).then(()=>{});
+  };
+  const duree=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  const chatUI=drawChat;
+  drawChat=function(c,draft){
+    chatUI(c,draft);
+    const f=document.querySelector("#chat form");if(!f)return;
+    let dernier=0;
+    $("chatText").addEventListener("input",()=>{if(salle&&Date.now()-dernier>1500){dernier=Date.now();salle.send({type:"broadcast",event:"ecrit",payload:{from:me,to:other(openChat)}});}});
+    f.insertAdjacentHTML("beforeend",'<button type="button" id="micro" aria-label="Maintenir pour enregistrer un vocal">🎤</button>');
+    brancherMicro($("micro"));drawMessages();etat();
+  };
+  function brancherMicro(b){
+    let presse=false,rec=null,x0=0,annule=false;
+    b.oncontextmenu=e=>e.preventDefault();
+    b.onpointerdown=async e=>{
+      if(rec)return;presse=true;annule=false;x0=e.clientX;b.setPointerCapture(e.pointerId);
+      let flux;try{flux=await navigator.mediaDevices.getUserMedia({audio:true});}catch(err){return showToast("Autorisez le micro.");}
+      if(!presse){flux.getTracks().forEach(t=>t.stop());return showToast("Maintenez le micro pour parler.");}
+      const cible=openChat,morceaux=[],debut=Date.now(),ctx=new AudioContext(),an=ctx.createAnalyser();
+      an.fftSize=64;ctx.createMediaStreamSource(flux).connect(an);
+      document.body.insertAdjacentHTML("beforeend",`<div id="onde"><b id="chrono">0:00</b>${"<i></i>".repeat(20)}<small>‹ glisser</small></div>`);
+      const barres=$("onde").querySelectorAll("i"),son=new Uint8Array(an.frequencyBinCount);
+      const tic=setInterval(()=>{an.getByteFrequencyData(son);barres.forEach((n,i)=>n.style.height=4+son[i]/8+"px");const s=Math.floor((Date.now()-debut)/1000);$("chrono").textContent=duree(s);if(s>=60)finir();},100);
+      rec=new MediaRecorder(flux,{audioBitsPerSecond:24000});
+      rec.ondataavailable=ev=>morceaux.push(ev.data);
+      rec.onstop=async()=>{
+        clearInterval(tic);ctx.close();flux.getTracks().forEach(t=>t.stop());$("onde")?.remove();rec=null;
+        const sec=Math.round((Date.now()-debut)/1000);if(annule||sec<1)return;
+        const chemin=`${me}/${crypto.randomUUID()}`;
+        let {error}=await db.storage.from("voix").upload(chemin,new Blob(morceaux,{type:morceaux[0].type}));
+        if(!error)({error}=await db.from("messages").insert({product_id:cible.product_id,buyer:cible.buyer,seller:cible.seller,body:`voix|${chemin}|${sec}`}));
+        if(error)return showToast("Vocal non envoyé : "+error.message);
+        await loadChats();
+      };
+      rec.start();
+    };
+    function finir(){presse=false;if(rec?.state==="recording")rec.stop();}
+    b.onpointermove=e=>{if(presse&&x0-e.clientX>80){annule=true;finir();}};
+    b.onpointerup=finir;b.onpointercancel=()=>{annule=true;finir();};
+  }
+  function demanderModif(){
+    openContact();
+    db.auth.getSession().then(({data})=>{const u=data.session?.user,m=u?.user_metadata||{};if(!u)return;$("cFirst").value=m.first_name||"";$("cLast").value=m.last_name||"";$("cMail").value=u.email;$("cText").value="Demande de modification de mes informations : ";});
+  }
+  if(db){db.auth.onAuthStateChange(()=>setTimeout(entrer,0));entrer();}
 </script>
 </body>
 </html>
